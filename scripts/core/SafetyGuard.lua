@@ -6,8 +6,8 @@
 --   4. Player-override auto-unlock (entering an active vehicle releases its lock)
 
 AFDSafetyGuard = {}
-AFDSafetyGuard.YIELD_DISTANCE_M  = 10.0   -- Distance ahead to detect blocking vehicle
-AFDSafetyGuard.STUCK_TIME_MS     = 20000  -- 20s without movement triggers stuck warning
+AFDSafetyGuard.YIELD_DISTANCE_M  = 15.0   -- Wider safe distance ahead for large implements/wings
+AFDSafetyGuard.STUCK_TIME_MS     = 20000  -- 20s without movement triggers stuck recovery
 AFDSafetyGuard.STUCK_MIN_MOVE_M  = 0.5    -- Minimum displacement to count as moving
 AFDSafetyGuard.MAX_STUCK_RETRIES = 2
 
@@ -139,6 +139,20 @@ function AFDSafetyGuard.validateVehicleForTask(vehicle, task)
     return true, nil
 end
 
+local function isVehicleFlipped(vehicle)
+    if vehicle == nil or vehicle.rootNode == nil or localDirectionToWorld == nil then
+        return false
+    end
+    local flipped = false
+    pcall(function()
+        local _, upY, _ = localDirectionToWorld(vehicle.rootNode, 0, 1, 0)
+        if upY ~= nil and upY < 0.55 then
+            flipped = true
+        end
+    end)
+    return flipped
+end
+
 -- Returns (isBlocked, blockingVehicle)
 local function isVehicleBlockedAhead(vehicle, allVehicles)
     if vehicle.rootNode == nil or getWorldTranslation == nil or localDirectionToWorld == nil then
@@ -161,8 +175,8 @@ local function isVehicleBlockedAhead(vehicle, allVehicles)
                 if distSq > 1.0 and distSq < (AFDSafetyGuard.YIELD_DISTANCE_M * AFDSafetyGuard.YIELD_DISTANCE_M) then
                     local dist = math.sqrt(distSq)
                     local dot = (dx / dist) * fx + (dz / dist) * fz
-                    -- Only consider objects in front cone (~45 deg)
-                    if dot > 0.70 then
+                    -- Wider cone (~63 deg) so wide seeders/headers never clip parked vehicles
+                    if dot > 0.45 then
                         blocked = true
                         blocker = other
                         return
@@ -298,8 +312,13 @@ function AFDSafetyGuard.tick(dt)
                 AFDSafetyGuard.vehicleStates[v.id] = st
             end
 
-            -- Execute active physical reverse-out recovery maneuver before normal checks
-            if (st.recoveryMs or 0) > 0 then
+            -- Stop immediately if vehicle is flipped/tipped over
+            if isVehicleFlipped(v) then
+                if AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id) then
+                    AFDWaypointDriver.stopCourse(v.id, "vehicle tipped/flipped")
+                end
+                stuckCount = stuckCount + 1
+            elseif (st.recoveryMs or 0) > 0 then
                 st.recoveryMs = st.recoveryMs - (dt or 0)
                 pcall(function()
                     if AIVehicleUtil ~= nil and AIVehicleUtil.driveInDirection ~= nil then

@@ -36,9 +36,7 @@ local function setImplementsActive(vehicle, active)
     local function apply(obj)
         if obj == nil then return end
         pcall(function()
-            if obj.setFoldState ~= nil and active then
-                obj:setFoldState(1, true)
-            end
+            -- Only unfold/lower/turn on when explicitly entering WORKING state inside the field
             if obj.aiImplementStartLine ~= nil and active then
                 obj:aiImplementStartLine()
             elseif obj.aiImplementEndLine ~= nil and not active then
@@ -58,6 +56,25 @@ local function setImplementsActive(vehicle, active)
         end
     end
     apply(vehicle)
+end
+
+-- Explicitly keep implements raised and turned off while traveling from yard to field (prevents hitting parked vehicles)
+local function prepareForSafeTravel(vehicle)
+    setImplementsActive(vehicle, false)
+    local function fold(obj)
+        if obj == nil then return end
+        pcall(function()
+            if obj.setFoldDirection ~= nil and obj.getIsFoldAllowed ~= nil and obj:getIsFoldAllowed(-1, false) then
+                obj:setFoldDirection(-1)
+            end
+        end)
+        if obj.getAttachedImplements ~= nil then
+            for _, attached in ipairs(obj:getAttachedImplements() or {}) do
+                fold(attached.object)
+            end
+        end
+    end
+    fold(vehicle)
 end
 
 local function stopVehicle(vehicle)
@@ -92,6 +109,9 @@ function AFDWaypointDriver.startCourse(vehicle, course, task)
             vehicle:raiseAIEvent("onAIFieldWorkerStart", "onAIImplementStart")
         end
     end)
+
+    -- Always keep implements raised/folded & OFF while traveling from yard to waypoint #1
+    prepareForSafeTravel(vehicle)
 
     AFDWaypointDriver.active[vehicle.id] = {
         vehicle = vehicle,
@@ -209,6 +229,13 @@ function AFDWaypointDriver.update(dt)
                         local nextWp = job.course.waypoints[job.wpIndex]
                         if nextWp == nil then
                             table.insert(finishedIds, { id = vehicleId, reason = "course completed" })
+                        elseif job.state == "ALIGN" then
+                            -- Just arrived at Waypoint #1 inside the field: now switch to WORKING and activate implements
+                            job.state = "WORKING"
+                            if not job.implementsOn then
+                                setImplementsActive(v, true)
+                                job.implementsOn = true
+                            end
                         else
                             -- Detect jump between lanes (headland / U-turn)
                             local jumpDist = math.sqrt((nextWp.x - prevWp.x) ^ 2 + (nextWp.z - prevWp.z) ^ 2)

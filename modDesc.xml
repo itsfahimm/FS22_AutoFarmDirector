@@ -1,23 +1,26 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="80">
     <author>itsfahimm</author>
-    <version>0.1.0.0</version>
+    <version>0.2.0.0</version>
     <title>
         <en>Auto Farm Director</en>
     </title>
     <description>
-        <en><![CDATA[An autonomous AI Farm Director for Farming Simulator 22.
+        <en><![CDATA[An autonomous AI Farm Director for Farming Simulator 22 by itsfahimm.
 
-Phase 1 (Current):
-- Master ON/OFF toggle and modular per-feature settings (Fieldwork, Harvest, Cultivate, Seed, Fertilize, Weed, Auto-Buy Land, Auto-Buy Vehicles, Auto-Sell, Courseplay bridge)
-- Live FieldScanner (owned fields, crop states, current month)
-- Live VehicleRegistry (owned tractors, harvesters, implements, idle status)
+Features:
+- Master ON/OFF toggle and in-game modular Settings Panel (Left Alt + M)
+- Live field scanner (owned fields, crop states, weeds, fertilizer, month)
+- Live vehicle registry (tractors, harvesters, implements, idle/busy status)
+- Priority task queue with field locking (Harvest -> Weed -> Cultivate -> Seed -> Fertilize)
+- Autonomous fieldwork dispatcher using native AI jobs
 - Compact on-screen Director HUD overlay
 
 Default Shortcuts:
 - Left Alt + F : Toggle Auto Farm Director ON / OFF
+- Left Alt + M : Open / Close Modular Settings Panel (Up/Down + Enter)
 - Left Alt + H : Show / Hide Director HUD
-- Left Alt + S : Force immediate farm scan (logs to log.txt)]]></en>
+- Left Alt + S : Force immediate farm scan]]></en>
     </description>
     <multiplayer supported="false"/>
 
@@ -25,7 +28,10 @@ Default Shortcuts:
         <sourceFile filename="scripts/core/Config.lua"/>
         <sourceFile filename="scripts/core/FieldScanner.lua"/>
         <sourceFile filename="scripts/core/VehicleRegistry.lua"/>
+        <sourceFile filename="scripts/core/TaskQueue.lua"/>
+        <sourceFile filename="scripts/dispatchers/AIDispatcher.lua"/>
         <sourceFile filename="scripts/ui/DirectorHUD.lua"/>
+        <sourceFile filename="scripts/ui/SettingsPanel.lua"/>
         <sourceFile filename="scripts/AutoFarmDirector.lua"/>
     </extraSourceFiles>
 
@@ -33,6 +39,7 @@ Default Shortcuts:
         <action name="AFD_TOGGLE_ENABLED" axisType="HALF"/>
         <action name="AFD_TOGGLE_HUD" axisType="HALF"/>
         <action name="AFD_FORCE_SCAN" axisType="HALF"/>
+        <action name="AFD_TOGGLE_SETTINGS" axisType="HALF"/>
     </actions>
 
     <inputBinding>
@@ -45,6 +52,9 @@ Default Shortcuts:
         <actionBinding action="AFD_FORCE_SCAN">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_s"/>
         </actionBinding>
+        <actionBinding action="AFD_TOGGLE_SETTINGS">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_m"/>
+        </actionBinding>
     </inputBinding>
 
     <l10n>
@@ -56,6 +66,9 @@ Default Shortcuts:
         </text>
         <text name="input_AFD_FORCE_SCAN">
             <en>AFD: Force Farm Scan</en>
+        </text>
+        <text name="input_AFD_TOGGLE_SETTINGS">
+            <en>AFD: Open/Close Settings Panel</en>
         </text>
     </l10n>
 </modDesc>

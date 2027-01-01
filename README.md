@@ -5,7 +5,7 @@
 # Auto Farm Director — Farming Simulator 22
 
 ![Farming Simulator 22](https://img.shields.io/badge/Game-Farming%20Simulator%2022-4CAF50?style=flat-square)
-![Version](https://img.shields.io/badge/Version-0.1.0-blue?style=flat-square)
+![Version](https://img.shields.io/badge/Version-0.2.0-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)
 
 **Auto Farm Director** is an all-in-one farm automation mod for **Farming Simulator 22** by **itsfahimm**. Run a huge farm effortlessly without micromanaging every tractor, harvester, and field—while keeping full control to turn any individual feature **ON** or **OFF** to match your own play style.
@@ -47,6 +47,7 @@ Running dozens of fields and machines by hand can quickly become overwhelming. *
 | Shortcut | Action |
 |---|---|
 | **`Left Alt + F`** | Turn Auto Farm Director **ON / OFF** |
+| **`Left Alt + M`** | Open / Close Modular Settings Panel (`Up/Down` + `Enter`) |
 | **`Left Alt + H`** | Show / Hide the Status HUD |
 | **`Left Alt + S`** | Force an immediate farm scan |
 

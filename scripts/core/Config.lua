@@ -7,7 +7,7 @@ AFDConfig.DEFAULT_SETTINGS = {
     enabled          = false,   -- Start OFF by default for safety
     hudVisible       = true,    -- Show compact status overlay
 
-    -- Fieldwork modules (used by Phase 2+)
+    -- Fieldwork modules
     autoHarvest      = true,
     autoCultivate    = true,
     autoSeed         = true,
@@ -15,12 +15,11 @@ AFDConfig.DEFAULT_SETTINGS = {
     autoWeed         = true,
     seasonalPlanting = true,
 
-    -- Logistics & economy modules (opt-in / configurable in Phase 4-5)
+    -- Logistics & economy modules (opt-in)
     autoRefill       = true,
     autoSell         = false,   -- OFF by default so player keeps control of market timing
     autoBuyVehicles  = false,   -- OFF by default so player controls spending
     autoBuyLand      = false,   -- OFF by default so player controls expansion
-    useCourseplay    = true,    -- Prefer Courseplay when installed (Phase 2 bridge)
 
     -- Tuning
     scanIntervalMs   = 5000,    -- Scan farm state every 5 seconds

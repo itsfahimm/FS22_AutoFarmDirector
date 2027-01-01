@@ -1,9 +1,9 @@
--- AutoFarmDirector - Main Entry Point (Phase 1)
--- Modular AI Farm Director for Farming Simulator 22.
+-- AutoFarmDirector - Main Entry Point (Phase 2)
+-- Autonomous, modular AI Farm Director for Farming Simulator 22.
 
 AutoFarmDirector = {}
 AutoFarmDirector.name = "FS22_AutoFarmDirector"
-AutoFarmDirector.version = "0.1.0.0"
+AutoFarmDirector.version = "0.2.0.0"
 AutoFarmDirector.scanTimer = 0
 AutoFarmDirector.actionEvents = {}
 
@@ -14,14 +14,11 @@ end
 function AutoFarmDirector:loadMap(name)
     AutoFarmDirector.log(string.format("Loaded v%s on map '%s'", AutoFarmDirector.version, tostring(name)))
     AFDConfig.reset()
+    AFDTaskQueue.clear()
 
     if g_currentMission ~= nil and g_currentMission.missionInfo ~= nil then
         AFDConfig.loadFromSavegame(g_currentMission.missionInfo.savegameDirectory)
     end
-
-    -- Detect optional Courseplay installation
-    local cpDetected = (g_Courseplay ~= nil or CpManager ~= nil)
-    AutoFarmDirector.log("Courseplay detected: " .. tostring(cpDetected))
 
     -- Hook action event registration
     if Player ~= nil and Player.registerActionEvents ~= nil then
@@ -37,6 +34,8 @@ end
 
 function AutoFarmDirector:deleteMap()
     AutoFarmDirector.log("Unloading map")
+    AFDTaskQueue.clear()
+    AFDSettingsPanel.isOpen = false
     AutoFarmDirector.actionEvents = {}
 end
 
@@ -49,9 +48,10 @@ function AutoFarmDirector.registerActionEvents(target, isActiveForInput, isActiv
     end
 
     local actions = {
-        { name = InputAction.AFD_TOGGLE_ENABLED, cb = AutoFarmDirector.onToggleEnabled },
-        { name = InputAction.AFD_TOGGLE_HUD,     cb = AutoFarmDirector.onToggleHud },
-        { name = InputAction.AFD_FORCE_SCAN,     cb = AutoFarmDirector.onForceScan },
+        { name = InputAction.AFD_TOGGLE_ENABLED,  cb = AutoFarmDirector.onToggleEnabled },
+        { name = InputAction.AFD_TOGGLE_HUD,      cb = AutoFarmDirector.onToggleHud },
+        { name = InputAction.AFD_FORCE_SCAN,      cb = AutoFarmDirector.onForceScan },
+        { name = InputAction.AFD_TOGGLE_SETTINGS, cb = AutoFarmDirector.onToggleSettings },
     }
 
     for _, a in ipairs(actions) do
@@ -64,6 +64,23 @@ function AutoFarmDirector.registerActionEvents(target, isActiveForInput, isActiv
     end
 end
 
+function AutoFarmDirector:keyEvent(unicode, sym, modifier, isDown)
+    if not isDown or not AFDSettingsPanel.isOpen then
+        return
+    end
+    if g_gui ~= nil and g_gui:getIsGuiVisible() then
+        return
+    end
+
+    if sym == Input.KEY_up then
+        AFDSettingsPanel.moveSelection(-1)
+    elseif sym == Input.KEY_down then
+        AFDSettingsPanel.moveSelection(1)
+    elseif sym == Input.KEY_return then
+        AFDSettingsPanel.toggleSelected()
+    end
+end
+
 function AutoFarmDirector:onToggleEnabled()
     local newState = AFDConfig.toggle("enabled")
     local label = newState and "ON" or "OFF"
@@ -73,6 +90,7 @@ function AutoFarmDirector:onToggleEnabled()
     end
     if newState then
         AutoFarmDirector.runScan("director enabled")
+        AFDAIDispatcher.tick(AFDFieldScanner.lastScan)
     end
 end
 
@@ -81,13 +99,21 @@ function AutoFarmDirector:onToggleHud()
     AutoFarmDirector.log("HUD visible: " .. tostring(newState))
 end
 
+function AutoFarmDirector:onToggleSettings()
+    AFDSettingsPanel.toggleOpen()
+end
+
 function AutoFarmDirector:onForceScan()
     AutoFarmDirector.runScan("manual scan")
+    if AFDConfig.get("enabled") then
+        AFDAIDispatcher.tick(AFDFieldScanner.lastScan)
+    end
     if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
         local f = AFDFieldScanner.lastScan
         local v = AFDVehicleRegistry.lastScan
+        local q = AFDTaskQueue.getPendingCount()
         g_currentMission:showBlinkingWarning(
-            string.format("AFD Scan: %d fields, %d vehicles (%d idle)", f.totalOwned, v.total, v.idle),
+            string.format("AFD Scan: %d fields | %d tasks | %d idle vehicles", f.totalOwned, q, v.idle),
             2500
         )
     end
@@ -96,17 +122,17 @@ end
 function AutoFarmDirector.runScan(reason)
     local fScan = AFDFieldScanner.scan()
     local vScan = AFDVehicleRegistry.scan()
+    local pending = AFDTaskQueue.rebuild(fScan)
 
     if AFDConfig.get("debugLogging") then
         AutoFarmDirector.log(string.format(
-            "Scan (%s) | Month: %s | Owned Fields: %d | Vehicles: %d (Tractors:%d Harv:%d Impl:%d Idle:%d Busy:%d)",
+            "Scan (%s) | Month: %s | Owned Fields: %d | Pending Tasks: %d | Active Locks: %d | Vehicles: %d (Idle:%d Busy:%d)",
             tostring(reason),
             tostring(fScan.periodName),
             fScan.totalOwned,
+            #pending,
+            AFDTaskQueue.getActiveLockCount(),
             vScan.total,
-            vScan.tractors,
-            vScan.harvesters,
-            vScan.implements,
             vScan.idle,
             vScan.active
         ))
@@ -122,13 +148,16 @@ function AutoFarmDirector:update(dt)
     AutoFarmDirector.scanTimer = AutoFarmDirector.scanTimer + dt
     if AutoFarmDirector.scanTimer >= interval then
         AutoFarmDirector.scanTimer = 0
-        -- Always keep lightweight HUD counts fresh; Phase 2 will dispatch jobs here when enabled == true
         AutoFarmDirector.runScan("periodic")
+        if AFDConfig.get("enabled") then
+            AFDAIDispatcher.tick(AFDFieldScanner.lastScan)
+        end
     end
 end
 
 function AutoFarmDirector:draw()
     AFDDirectorHUD.draw()
+    AFDSettingsPanel.draw()
 end
 
 addModEventListener(AutoFarmDirector)

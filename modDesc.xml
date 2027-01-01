@@ -31,6 +31,7 @@ Default Shortcuts:
         <sourceFile filename="scripts/core/TaskQueue.lua"/>
         <sourceFile filename="scripts/managers/SeasonManager.lua"/>
         <sourceFile filename="scripts/managers/SupplyManager.lua"/>
+        <sourceFile filename="scripts/managers/EconomyManager.lua"/>
         <sourceFile filename="scripts/dispatchers/AIDispatcher.lua"/>
         <sourceFile filename="scripts/ui/DirectorHUD.lua"/>
         <sourceFile filename="scripts/ui/SettingsPanel.lua"/>

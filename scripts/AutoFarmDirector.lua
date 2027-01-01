@@ -1,4 +1,4 @@
--- AutoFarmDirector - Main Entry Point (Phase 4)
+-- AutoFarmDirector - Main Entry Point (Phase 5 & 6 dev build)
 -- Autonomous, modular AI Farm Director for Farming Simulator 22.
 
 AutoFarmDirector = {}
@@ -28,8 +28,24 @@ function AutoFarmDirector:loadMap(name)
         Enterable.onRegisterActionEvents = Utils.appendedFunction(Enterable.onRegisterActionEvents, AutoFarmDirector.registerActionEvents)
     end
 
+    -- Hook savegame persistence (Phase 6)
+    if FSBaseMission ~= nil and FSBaseMission.saveSavegame ~= nil and not AutoFarmDirector.saveHooked then
+        FSBaseMission.saveSavegame = Utils.appendedFunction(FSBaseMission.saveSavegame, AutoFarmDirector.onSaveSavegame)
+        AutoFarmDirector.saveHooked = true
+    end
+
     -- Perform an initial scan
     AutoFarmDirector.runScan("initial load")
+end
+
+function AutoFarmDirector.onSaveSavegame()
+    if g_currentMission ~= nil and g_currentMission.missionInfo ~= nil then
+        local dir = g_currentMission.missionInfo.savegameDirectory
+        if dir ~= nil then
+            AFDConfig.saveToSavegame(dir)
+            AutoFarmDirector.log("Saved settings to " .. tostring(dir) .. "/autoFarmDirector.xml")
+        end
+    end
 end
 
 function AutoFarmDirector:deleteMap()
@@ -145,6 +161,10 @@ end
 function AutoFarmDirector:update(dt)
     if g_currentMission == nil or g_currentMission.paused then
         return
+    end
+
+    if AFDEconomyManager ~= nil then
+        AFDEconomyManager.tick(dt)
     end
 
     local interval = AFDConfig.get("scanIntervalMs") or 5000

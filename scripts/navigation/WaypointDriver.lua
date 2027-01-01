@@ -128,19 +128,28 @@ local function driveTowardPoint(vehicle, dt, tx, tz, maxSpeedKph)
         local dirZ = lz / dist
         local moveForwards = (dirZ >= -0.25)
 
+        -- Slow down automatically on sharp turns so articulated trailers don't jackknife
+        local turnAngle = math.abs(math.atan2(dirX, math.max(math.abs(dirZ), 0.01)))
+        local adjustedSpeed = maxSpeedKph
+        if turnAngle > 0.6 then
+            adjustedSpeed = math.max(5, maxSpeedKph * 0.5)
+        elseif turnAngle > 0.3 then
+            adjustedSpeed = math.max(6, maxSpeedKph * 0.75)
+        end
+
         if AIVehicleUtil ~= nil and AIVehicleUtil.driveInDirection ~= nil then
             AIVehicleUtil.driveInDirection(
                 vehicle,
                 dt,
-                30,           -- max steering angle deg
-                1,            -- acceleration
-                0.5,          -- slow acceleration
-                maxSpeedKph,  -- target speed limit
-                true,         -- allowedToDrive
+                35,            -- max steering angle deg
+                1,             -- acceleration
+                0.5,           -- slow acceleration
+                adjustedSpeed, -- target speed limit
+                true,          -- allowedToDrive
                 moveForwards,
                 dirX,
                 dirZ,
-                maxSpeedKph,
+                adjustedSpeed,
                 1.0
             )
         end

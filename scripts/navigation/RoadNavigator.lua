@@ -7,10 +7,82 @@
 AFDRoadNavigator = {}
 AFDRoadNavigator.nodes = {}      -- [id] = { id, x, z, label, neighbors = { { id, cost }, ... } }
 AFDRoadNavigator.nextNodeId = 1
+AFDRoadNavigator.isRecording = false
+AFDRoadNavigator.lastRecordedNodeId = nil
+AFDRoadNavigator.lastRecordedX = 0
+AFDRoadNavigator.lastRecordedZ = 0
+AFDRoadNavigator.RECORD_SPACING_M = 10.0
 
 function AFDRoadNavigator.clearGraph()
     AFDRoadNavigator.nodes = {}
     AFDRoadNavigator.nextNodeId = 1
+    AFDRoadNavigator.isRecording = false
+    AFDRoadNavigator.lastRecordedNodeId = nil
+end
+
+function AFDRoadNavigator.toggleRecording()
+    if AFDRoadNavigator.isRecording then
+        AFDRoadNavigator.isRecording = false
+        AFDRoadNavigator.lastRecordedNodeId = nil
+        AutoFarmDirector.log("Road recording stopped. Total nodes: " .. tostring(AFDRoadNavigator.getNodeCount()))
+        if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
+            g_currentMission:showBlinkingWarning("AFD Road Recording: OFF (" .. tostring(AFDRoadNavigator.getNodeCount()) .. " nodes)", 2500)
+        end
+    else
+        AFDRoadNavigator.isRecording = true
+        AFDRoadNavigator.lastRecordedNodeId = nil
+        AutoFarmDirector.log("Road recording started! Drive along roads to record waypoints.")
+        if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
+            g_currentMission:showBlinkingWarning("AFD Road Recording: ON (Drive to add waypoints)", 2500)
+        end
+    end
+end
+
+function AFDRoadNavigator.getNodeCount()
+    local c = 0
+    for _ in pairs(AFDRoadNavigator.nodes) do
+        c = c + 1
+    end
+    return c
+end
+
+function AFDRoadNavigator.updateRecording()
+    if not AFDRoadNavigator.isRecording then
+        return
+    end
+    if g_currentMission == nil or g_currentMission.controlledVehicle == nil then
+        return
+    end
+    local v = g_currentMission.controlledVehicle
+    if v.rootNode == nil or getWorldTranslation == nil then
+        return
+    end
+    local x, z = 0, 0
+    local ok = pcall(function()
+        x, _, z = getWorldTranslation(v.rootNode)
+    end)
+    if not ok then return end
+
+    if AFDRoadNavigator.lastRecordedNodeId == nil then
+        local nearestId, nearestDist = AFDRoadNavigator.findNearestNode(x, z)
+        local newId = AFDRoadNavigator.addNode(x, z, "road")
+        if nearestId ~= nil and nearestDist <= 18.0 then
+            AFDRoadNavigator.connectNodes(nearestId, newId, true)
+        end
+        AFDRoadNavigator.lastRecordedNodeId = newId
+        AFDRoadNavigator.lastRecordedX = x
+        AFDRoadNavigator.lastRecordedZ = z
+    else
+        local dx = x - AFDRoadNavigator.lastRecordedX
+        local dz = z - AFDRoadNavigator.lastRecordedZ
+        if math.sqrt(dx * dx + dz * dz) >= AFDRoadNavigator.RECORD_SPACING_M then
+            local newId = AFDRoadNavigator.addNode(x, z, "road")
+            AFDRoadNavigator.connectNodes(AFDRoadNavigator.lastRecordedNodeId, newId, true)
+            AFDRoadNavigator.lastRecordedNodeId = newId
+            AFDRoadNavigator.lastRecordedX = x
+            AFDRoadNavigator.lastRecordedZ = z
+        end
+    end
 end
 
 local function dist2D(ax, az, bx, bz)

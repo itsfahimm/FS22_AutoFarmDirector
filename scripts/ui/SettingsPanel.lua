@@ -69,6 +69,14 @@ function AFDSettingsPanel.draw()
     local lineH = 0.021
     local textSize = 0.013
 
+    -- Subtle dark translucent backdrop for crisp readability in bright daylight
+    if drawFilledRect ~= nil then
+        pcall(function()
+            local totalH = (#AFDSettingsPanel.ITEMS + 2.4) * lineH
+            drawFilledRect(x - 0.008, yTop - totalH + lineH, 0.255, totalH, 0.02, 0.04, 0.06, 0.78)
+        end)
+    end
+
     setTextAlignment(RenderText.ALIGN_LEFT)
     setTextBold(true)
     setTextColor(0.35, 0.90, 1.0, 1.0)
@@ -100,7 +108,9 @@ function AFDSettingsPanel.draw()
     local yFooter = yTop - ((#AFDSettingsPanel.ITEMS + 1) * lineH)
     setTextBold(false)
     setTextColor(0.75, 0.75, 0.75, 0.85)
-    renderText(x, yFooter, textSize - 0.002, "[Up/Down] Select  [Enter] Toggle  [Alt+M] Close")
+    local nodeCount = AFDRoadNavigator and AFDRoadNavigator.getNodeCount() or 0
+    local recLabel = (AFDRoadNavigator and AFDRoadNavigator.isRecording) and "REC:ON" or "REC:OFF"
+    renderText(x, yFooter, textSize - 0.002, string.format("[Up/Down] Select [Enter] Toggle [Alt+R] %s (%d pts)", recLabel, nodeCount))
 
     setTextColor(1, 1, 1, 1)
     setTextAlignment(RenderText.ALIGN_LEFT)

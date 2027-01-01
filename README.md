@@ -49,6 +49,7 @@ Running dozens of fields and machines by hand can quickly become overwhelming. *
 | **`Left Alt + F`** | Turn Auto Farm Director **ON / OFF** |
 | **`Left Alt + M`** | Open / Close Modular Settings Panel (`Up/Down` + `Enter`) |
 | **`Left Alt + H`** | Show / Hide the Status HUD |
+| **`Left Alt + R`** | Start / Stop Recording Road Waypoints |
 | **`Left Alt + S`** | Force an immediate farm scan |
 
 ---

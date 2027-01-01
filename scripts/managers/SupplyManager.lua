@@ -2,6 +2,7 @@
 -- Manages automatic helper supply refill settings and monitors harvester tank levels.
 
 AFDSupplyManager = {}
+AFDSupplyManager.alertedHarvesters = {} -- prevent alert spam per vehicle
 AFDSupplyManager.lastCheck = {
     refillActive = false,
     fullHarvesters = {},
@@ -93,18 +94,24 @@ function AFDSupplyManager.tick()
         end
     end
 
-    -- Notify on newly detected full harvesters
-    local prevFull = #AFDSupplyManager.lastCheck.fullHarvesters
-    if AFDConfig.get("enabled") and #result.fullHarvesters > prevFull then
-        local first = result.fullHarvesters[1]
-        if first ~= nil then
-            AutoFarmDirector.log(string.format("Harvester nearly/fully loaded: %s (%d%%)", first.name, first.percent))
+    -- One-shot alert per full harvester (clears once unloaded below 80%)
+    local currentlyFullIds = {}
+    for _, h in ipairs(result.fullHarvesters) do
+        currentlyFullIds[h.id] = true
+        if AFDConfig.get("enabled") and not AFDSupplyManager.alertedHarvesters[h.id] then
+            AFDSupplyManager.alertedHarvesters[h.id] = true
+            AutoFarmDirector.log(string.format("Harvester nearly/fully loaded: %s (%d%%)", h.name, h.percent))
             if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
                 g_currentMission:showBlinkingWarning(
-                    string.format("AFD: %s is %d%% full — unload needed!", first.name, first.percent),
+                    string.format("AFD: %s is %d%% full — unload needed!", h.name, h.percent),
                     3000
                 )
             end
+        end
+    end
+    for id in pairs(AFDSupplyManager.alertedHarvesters) do
+        if not currentlyFullIds[id] then
+            AFDSupplyManager.alertedHarvesters[id] = nil
         end
     end
 

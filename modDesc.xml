@@ -48,6 +48,7 @@ Default Shortcuts:
         <action name="AFD_TOGGLE_HUD" axisType="HALF"/>
         <action name="AFD_FORCE_SCAN" axisType="HALF"/>
         <action name="AFD_TOGGLE_SETTINGS" axisType="HALF"/>
+        <action name="AFD_TOGGLE_ROAD_REC" axisType="HALF"/>
     </actions>
 
     <inputBinding>
@@ -63,6 +64,9 @@ Default Shortcuts:
         <actionBinding action="AFD_TOGGLE_SETTINGS">
             <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_m"/>
         </actionBinding>
+        <actionBinding action="AFD_TOGGLE_ROAD_REC">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_r"/>
+        </actionBinding>
     </inputBinding>
 
     <l10n>
@@ -77,6 +81,9 @@ Default Shortcuts:
         </text>
         <text name="input_AFD_TOGGLE_SETTINGS">
             <en>AFD: Open/Close Settings Panel</en>
+        </text>
+        <text name="input_AFD_TOGGLE_ROAD_REC">
+            <en>AFD: Start/Stop Road Waypoint Recording</en>
         </text>
     </l10n>
 </modDesc>

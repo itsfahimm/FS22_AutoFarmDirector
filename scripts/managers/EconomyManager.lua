@@ -1,11 +1,19 @@
--- AutoFarmDirector - Economy & Expansion Manager (Phase 5)
+-- AutoFarmDirector - Economy & Expansion Manager (Complete Auto-Buy)
 -- Strictly opt-in modules (autoBuyLand / autoBuyVehicles are OFF by default).
--- Always enforces minCashReserve safety buffer and a purchase cooldown.
+-- Always enforces minCashReserve safety buffer, fleet cap, and purchase cooldown.
 
 AFDEconomyManager = {}
 AFDEconomyManager.cooldownTimer = 0
 AFDEconomyManager.PURCHASE_COOLDOWN_MS = 60000 -- at most 1 auto-buy check per 60s
 AFDEconomyManager.lastEconomyNote = "Idle"
+
+local ROLE_CATEGORIES = {
+    HARVESTER  = { "harvesters" },
+    TRACTOR    = { "tractorsL", "tractorsM", "tractorsS" },
+    CULTIVATOR = { "cultivators" },
+    SEEDER     = { "seeders", "planters" },
+    SPRAYER    = { "fertilizerSpreaders", "sprayers" },
+}
 
 local function getFarmMoney(farmId)
     if g_farmManager == nil then
@@ -18,11 +26,78 @@ local function getFarmMoney(farmId)
     return farm.money or 0
 end
 
+local function findCheapestStoreItemForRole(role, maxBudget)
+    if g_storeManager == nil or g_storeManager.getItems == nil then
+        return nil
+    end
+    local cats = ROLE_CATEGORIES[role]
+    if cats == nil then
+        return nil
+    end
+
+    local catLookup = {}
+    for _, c in ipairs(cats) do
+        catLookup[string.lower(c)] = true
+    end
+
+    local bestItem = nil
+    local bestPrice = math.huge
+
+    pcall(function()
+        local items = g_storeManager:getItems() or {}
+        for _, item in pairs(items) do
+            local cat = string.lower(tostring(item.categoryName or ""))
+            if catLookup[cat] and item.canBeSold ~= false and item.showInStore ~= false and item.xmlFilename ~= nil then
+                local price = item.price or 0
+                if price > 0 and price <= maxBudget and price < bestPrice then
+                    bestPrice = price
+                    bestItem = item
+                end
+            end
+        end
+    end)
+
+    return bestItem, bestPrice
+end
+
+local function buyStoreItem(storeItem, farmId)
+    if storeItem == nil or storeItem.xmlFilename == nil then
+        return false, "no store item"
+    end
+    if BuyVehicleEvent == nil then
+        return false, "BuyVehicleEvent unavailable"
+    end
+
+    local ok, err = pcall(function()
+        local price = storeItem.price or 0
+        local event = BuyVehicleEvent.new(
+            storeItem.xmlFilename,
+            true,          -- outsideBuy
+            {},            -- configurations (default)
+            false,         -- lease = false (buy outright)
+            farmId,
+            nil,           -- licensePlateData
+            nil            -- saleItem
+        )
+        if g_server ~= nil then
+            event:run(nil)
+        elseif g_client ~= nil and g_client:getServerConnection() ~= nil then
+            g_client:getServerConnection():sendEvent(event)
+        end
+        return price
+    end)
+
+    if not ok then
+        return false, tostring(err)
+    end
+    return true, nil
+end
+
 function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
     if not AFDConfig.get("autoBuyLand") then
         return false
     end
-    if g_farmlandManager == nil or FarmlandStateEvent == nil then
+    if g_farmlandManager == nil then
         return false
     end
 
@@ -50,12 +125,11 @@ function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
 
     local bought = pcall(function()
         if g_server ~= nil and g_farmlandManager.setLandOwnership ~= nil then
-            -- Single-player / server-authoritative purchase
             g_farmlandManager:setLandOwnership(bestLand.id, farmId)
             if g_currentMission ~= nil and g_currentMission.addMoney ~= nil then
                 g_currentMission:addMoney(-bestPrice, farmId, MoneyType and MoneyType.FIELD_BUY or nil, true)
             end
-        elseif g_client ~= nil and g_client:getServerConnection() ~= nil then
+        elseif g_client ~= nil and g_client:getServerConnection() ~= nil and FarmlandStateEvent ~= nil then
             g_client:getServerConnection():sendEvent(FarmlandStateEvent.new(bestLand.id, farmId, true))
         end
     end)
@@ -71,7 +145,7 @@ function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
     return false
 end
 
-function AFDEconomyManager.checkMissingEquipment()
+function AFDEconomyManager.tryBuyMissingEquipment(farmId, cash)
     if not AFDConfig.get("autoBuyVehicles") then
         return nil
     end
@@ -94,20 +168,34 @@ function AFDEconomyManager.checkMissingEquipment()
         if string.find(r, "SPRAYER") then hasRole.SPRAYER = true end
     end
 
-    local missing = {}
-    for role, present in pairs(hasRole) do
-        if not present then
-            table.insert(missing, role)
+    local reserve = AFDConfig.get("minCashReserve") or 50000
+    local availableBudget = cash - reserve
+    if availableBudget <= 0 then
+        return {}
+    end
+
+    local order = { "TRACTOR", "HARVESTER", "CULTIVATOR", "SEEDER", "SPRAYER" }
+    for _, role in ipairs(order) do
+        if not hasRole[role] then
+            local item, price = findCheapestStoreItemForRole(role, availableBudget)
+            if item ~= nil then
+                local bought, err = buyStoreItem(item, farmId)
+                if bought then
+                    AFDEconomyManager.lastEconomyNote = string.format("Auto-bought %s: %s (€%d)", role, tostring(item.name or role), math.floor(price))
+                    AutoFarmDirector.log(AFDEconomyManager.lastEconomyNote)
+                    if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
+                        g_currentMission:showBlinkingWarning("AFD: " .. AFDEconomyManager.lastEconomyNote, 3500)
+                    end
+                    return { role }
+                else
+                    AutoFarmDirector.log(string.format("Auto-buy failed for %s: %s", role, tostring(err)))
+                end
+            else
+                AFDEconomyManager.lastEconomyNote = string.format("Missing %s (budget €%d)", role, math.floor(availableBudget))
+            end
         end
     end
 
-    if #missing > 0 then
-        AFDEconomyManager.lastEconomyNote = "Missing: " .. table.concat(missing, ", ")
-        if AFDConfig.get("debugLogging") then
-            AutoFarmDirector.log("Equipment check — " .. AFDEconomyManager.lastEconomyNote)
-        end
-        return missing
-    end
     return {}
 end
 
@@ -129,5 +217,5 @@ function AFDEconomyManager.tick(dt)
     local cash = getFarmMoney(farmId)
 
     AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
-    AFDEconomyManager.checkMissingEquipment()
+    AFDEconomyManager.tryBuyMissingEquipment(farmId, cash)
 end

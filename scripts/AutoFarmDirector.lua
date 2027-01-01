@@ -102,6 +102,7 @@ function AutoFarmDirector.registerActionEvents(target, isActiveForInput, isActiv
         { name = InputAction.AFD_TOGGLE_HUD,      cb = AutoFarmDirector.onToggleHud },
         { name = InputAction.AFD_FORCE_SCAN,      cb = AutoFarmDirector.onForceScan },
         { name = InputAction.AFD_TOGGLE_SETTINGS, cb = AutoFarmDirector.onToggleSettings },
+        { name = InputAction.AFD_TOGGLE_ROAD_REC, cb = AutoFarmDirector.onToggleRoadRec },
     }
 
     for _, a in ipairs(actions) do
@@ -153,6 +154,12 @@ function AutoFarmDirector:onToggleSettings()
     AFDSettingsPanel.toggleOpen()
 end
 
+function AutoFarmDirector:onToggleRoadRec()
+    if AFDRoadNavigator ~= nil then
+        AFDRoadNavigator.toggleRecording()
+    end
+end
+
 function AutoFarmDirector:onForceScan()
     AutoFarmDirector.runScan("manual scan")
     if AFDConfig.get("enabled") then
@@ -195,6 +202,10 @@ end
 function AutoFarmDirector:update(dt)
     if g_currentMission == nil or g_currentMission.paused then
         return
+    end
+
+    if AFDRoadNavigator ~= nil and AFDRoadNavigator.isRecording then
+        AFDRoadNavigator.updateRecording()
     end
 
     if AFDWaypointDriver ~= nil and AFDConfig.get("enabled") then

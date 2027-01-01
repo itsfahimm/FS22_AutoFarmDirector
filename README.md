@@ -1,4 +1,6 @@
-![Farming Simulator 22 — Auto Farm Director](assets/cover.jpg)
+<p align="center">
+  <img src="assets/cover.jpg" alt="Farming Simulator 22 — Auto Farm Director" width="100%" />
+</p>
 
 # Auto Farm Director — Farming Simulator 22
 

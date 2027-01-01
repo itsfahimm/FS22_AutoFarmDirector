@@ -88,9 +88,16 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
 
     local farmId = AFDFieldScanner.getPlayerFarmId()
     local ok, started, errMsg = pcall(function()
-        local job = g_currentMission.aiSystem:createJob(AIJobType.FIELDWORK)
+        local job = nil
+        if g_currentMission.aiJobTypeManager ~= nil and g_currentMission.aiJobTypeManager.createJob ~= nil then
+            job = g_currentMission.aiJobTypeManager:createJob(AIJobType.FIELDWORK)
+        elseif AIJobFieldWork ~= nil and AIJobFieldWork.new ~= nil then
+            job = AIJobFieldWork.new(g_server ~= nil)
+        elseif g_currentMission.aiSystem.createJob ~= nil then
+            job = g_currentMission.aiSystem:createJob(AIJobType.FIELDWORK)
+        end
         if job == nil then
-            return false, "createJob returned nil"
+            return false, "could not instantiate AIJobFieldWork"
         end
 
         if job.vehicleParameter ~= nil then

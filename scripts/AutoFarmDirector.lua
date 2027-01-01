@@ -18,6 +18,9 @@ function AutoFarmDirector:loadMap(name)
     if AFDCourseGen ~= nil then
         AFDCourseGen.clearCache()
     end
+    if AFDWaypointDriver ~= nil then
+        AFDWaypointDriver.clear()
+    end
     if AFDRoadNavigator ~= nil then
         AFDRoadNavigator.clearGraph()
     end
@@ -72,6 +75,9 @@ function AutoFarmDirector:deleteMap()
     AFDTaskQueue.clear()
     if AFDCourseGen ~= nil then
         AFDCourseGen.clearCache()
+    end
+    if AFDWaypointDriver ~= nil then
+        AFDWaypointDriver.clear()
     end
     if AFDRoadNavigator ~= nil then
         AFDRoadNavigator.clearGraph()
@@ -189,6 +195,10 @@ end
 function AutoFarmDirector:update(dt)
     if g_currentMission == nil or g_currentMission.paused then
         return
+    end
+
+    if AFDWaypointDriver ~= nil and AFDConfig.get("enabled") then
+        AFDWaypointDriver.update(dt)
     end
 
     if AFDSafetyGuard ~= nil and AFDConfig.get("enabled") then

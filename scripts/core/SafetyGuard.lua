@@ -196,7 +196,8 @@ function AFDSafetyGuard.tick(dt)
     -- 2. Monitor active AI vehicles for collision yield & stuck state
     for _, v in ipairs(allVehicles) do
         local owner = v.getOwnerFarmId ~= nil and v:getOwnerFarmId() or 0
-        if owner == farmId and not v.isDeleted and v.getIsAIActive ~= nil and v:getIsAIActive() then
+        local isAI = (v.getIsAIActive ~= nil and v:getIsAIActive()) or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id))
+        if owner == farmId and not v.isDeleted and isAI then
             local st = AFDSafetyGuard.vehicleStates[v.id]
             local x, z = 0, 0
             pcall(function()

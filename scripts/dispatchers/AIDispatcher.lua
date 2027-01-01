@@ -124,11 +124,15 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
 
     local farmId = AFDFieldScanner.getPlayerFarmId()
 
-    -- Build active AI vehicle set and release completed/stopped field locks
+    -- Build active vehicle set (native AI OR custom WaypointDriver) and release finished locks
     local activeIds = {}
     for _, v in ipairs(g_currentMission.vehicles) do
-        if not v.isDeleted and v.getIsAIActive ~= nil and v:getIsAIActive() then
-            activeIds[v.id] = true
+        if not v.isDeleted then
+            local isNativeAI = (v.getIsAIActive ~= nil and v:getIsAIActive())
+            local isCustomWP = (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id))
+            if isNativeAI or isCustomWP then
+                activeIds[v.id] = true
+            end
         end
     end
     AFDTaskQueue.releaseLocksForInactiveVehicles(activeIds)
@@ -174,13 +178,21 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
                     end
 
                     if canDispatch then
+                        local course = nil
                         local courseSummary = ""
                         if AFDCourseGen ~= nil then
-                            local course = AFDCourseGen.getOrCreateCourse(task, vehicle)
+                            course = AFDCourseGen.getOrCreateCourse(task, vehicle)
                             courseSummary = " | " .. AFDCourseGen.getCourseSummary(course)
                         end
 
-                        local ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
+                        local ok, err = false, nil
+                        if AFDWaypointDriver ~= nil and course ~= nil and #(course.waypoints or {}) >= 2 then
+                            ok, err = AFDWaypointDriver.startCourse(vehicle, course, task)
+                        end
+                        if not ok then
+                            ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
+                        end
+
                         if ok then
                             AFDTaskQueue.lockField(task.fieldId, vehicle.id, task.taskType)
                             usedVehicles[vehicle.id] = true

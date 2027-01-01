@@ -38,6 +38,7 @@ Default Shortcuts:
         <sourceFile filename="scripts/managers/SupplyManager.lua"/>
         <sourceFile filename="scripts/managers/EconomyManager.lua"/>
         <sourceFile filename="scripts/dispatchers/AIDispatcher.lua"/>
+        <sourceFile filename="scripts/dispatchers/UnloadDispatcher.lua"/>
         <sourceFile filename="scripts/ui/DirectorHUD.lua"/>
         <sourceFile filename="scripts/ui/SettingsPanel.lua"/>
         <sourceFile filename="scripts/AutoFarmDirector.lua"/>

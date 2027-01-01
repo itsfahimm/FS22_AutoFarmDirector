@@ -21,6 +21,9 @@ function AutoFarmDirector:loadMap(name)
     if AFDWaypointDriver ~= nil then
         AFDWaypointDriver.clear()
     end
+    if AFDUnloadDispatcher ~= nil then
+        AFDUnloadDispatcher.clear()
+    end
     if AFDRoadNavigator ~= nil then
         AFDRoadNavigator.clearGraph()
     end
@@ -78,6 +81,9 @@ function AutoFarmDirector:deleteMap()
     end
     if AFDWaypointDriver ~= nil then
         AFDWaypointDriver.clear()
+    end
+    if AFDUnloadDispatcher ~= nil then
+        AFDUnloadDispatcher.clear()
     end
     if AFDRoadNavigator ~= nil then
         AFDRoadNavigator.clearGraph()
@@ -182,6 +188,9 @@ function AutoFarmDirector.runScan(reason)
     local pending = AFDTaskQueue.rebuild(fScan)
     if AFDSupplyManager ~= nil then
         AFDSupplyManager.tick()
+    end
+    if AFDUnloadDispatcher ~= nil then
+        AFDUnloadDispatcher.tick()
     end
 
     if AFDConfig.get("debugLogging") then

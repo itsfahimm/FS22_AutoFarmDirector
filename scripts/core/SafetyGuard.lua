@@ -11,8 +11,9 @@ AFDSafetyGuard.STUCK_TIME_MS     = 20000  -- 20s without movement triggers stuck
 AFDSafetyGuard.STUCK_MIN_MOVE_M  = 0.5    -- Minimum displacement to count as moving
 AFDSafetyGuard.MAX_STUCK_RETRIES = 2
 
-AFDSafetyGuard.vehicleStates = {} -- [vehicleId] = { x, z, idleMs, retries, yielding, stuck }
+AFDSafetyGuard.vehicleStates = {} -- [vehicleId] = { x, z, idleMs, retries, yielding, stuck, recoveryMs, recoveryDir }
 AFDSafetyGuard.stepAsideJobs = {} -- [vehicleId] = { vehicle, tx, tz, elapsedMs }
+AFDSafetyGuard.RECOVERY_DURATION_MS = 3500
 AFDSafetyGuard.STEP_ASIDE_DIST_M = 9.0
 AFDSafetyGuard.STEP_ASIDE_MAX_MS = 8000
 AFDSafetyGuard.stats = {
@@ -293,10 +294,25 @@ function AFDSafetyGuard.tick(dt)
             end)
 
             if st == nil then
-                st = { x = x, z = z, idleMs = 0, retries = 0, yielding = false, stuck = false }
+                st = { x = x, z = z, idleMs = 0, retries = 0, yielding = false, stuck = false, recoveryMs = 0, recoveryDir = 1 }
                 AFDSafetyGuard.vehicleStates[v.id] = st
             end
 
+            -- Execute active physical reverse-out recovery maneuver before normal checks
+            if (st.recoveryMs or 0) > 0 then
+                st.recoveryMs = st.recoveryMs - (dt or 0)
+                pcall(function()
+                    if AIVehicleUtil ~= nil and AIVehicleUtil.driveInDirection ~= nil then
+                        AIVehicleUtil.driveInDirection(v, dt, 35, 1, 0.5, 5, true, false, 0.5 * st.recoveryDir, -0.86, 5, 1.0)
+                    end
+                end)
+                if st.recoveryMs <= 0 then
+                    st.recoveryMs = 0
+                    st.idleMs = 0
+                    st.x, st.z = x, z
+                end
+                stuckCount = stuckCount + 1
+            else
             local blocked, blocker = isVehicleBlockedAhead(v, allVehicles)
             if blocked then
                 if not st.yielding then
@@ -344,7 +360,12 @@ function AFDSafetyGuard.tick(dt)
                         st.stuck = true
                         local vName = v.getName ~= nil and v:getName() or "Vehicle"
                         AutoFarmDirector.log(string.format("Stuck detected (%d/%d): %s", st.retries, AFDSafetyGuard.MAX_STUCK_RETRIES, vName))
-                        if st.retries >= AFDSafetyGuard.MAX_STUCK_RETRIES then
+                        if st.retries < AFDSafetyGuard.MAX_STUCK_RETRIES then
+                            -- Trigger physical Reverse + Steer recovery maneuver
+                            st.recoveryMs = AFDSafetyGuard.RECOVERY_DURATION_MS
+                            st.recoveryDir = (st.retries % 2 == 1) and 1 or -1
+                            AutoFarmDirector.log(string.format("Starting reverse recovery maneuver for %s", vName))
+                        else
                             if g_currentMission.showBlinkingWarning ~= nil then
                                 g_currentMission:showBlinkingWarning(
                                     string.format("AFD: %s is stuck — check vehicle!", vName),
@@ -365,6 +386,7 @@ function AFDSafetyGuard.tick(dt)
                 if st.stuck then
                     stuckCount = stuckCount + 1
                 end
+            end
             end
         else
             AFDSafetyGuard.vehicleStates[v.id] = nil

@@ -1,105 +1,68 @@
-# FS22 Auto Farm Director
+![Farming Simulator 22 — Auto Farm Director](assets/cover.jpg)
+
+# Auto Farm Director — Farming Simulator 22
 
 ![Farming Simulator 22](https://img.shields.io/badge/Game-Farming%20Simulator%2022-4CAF50?style=flat-square)
-![Language](https://img.shields.io/badge/Language-Lua-2C2D72?style=flat-square&logo=lua&logoColor=white)
-![ModDesc](https://img.shields.io/badge/ModDesc-v80-orange?style=flat-square)
-![License](https://img.shields.io/badge/License-MIT-blue?style=flat-square)
-![Status](https://img.shields.io/badge/Status-In%20Development-yellow?style=flat-square)
+![Version](https://img.shields.io/badge/Version-0.1.0-blue?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)
 
-An autonomous **AI Farm Director** Lua mod for **Farming Simulator 22**. Instead of micromanaging every tractor, harvester, and field one by one, **Auto Farm Director** acts as the central brain of your farm—scanning fields and seasons, assigning idle vehicles to the right jobs, and helping automate your entire farm lifecycle with a simple **ON / OFF** toggle.
+**Auto Farm Director** is an all-in-one farm automation mod for **Farming Simulator 22** by **itsfahimm**. Run a huge farm effortlessly without micromanaging every tractor, harvester, and field—while keeping full control to turn any individual feature **ON** or **OFF** to match your own play style.
 
 ---
 
-## Core Vision
+## Why Use Auto Farm Director?
 
-> Flip **ON** and let the director run your farm: scan fields → pick the right seasonal crop → dispatch fieldwork → harvest → manage supplies & expansion.
+Running dozens of fields and machines by hand can quickly become overwhelming. **Auto Farm Director** acts as your personal farm manager:
 
-- **Single Brain Architecture:** Decides *what* needs to be done and *which* vehicle should do it, dispatching to FS22's built-in `AIJob` system (and optionally integrating with **Courseplay** / **AutoDrive**).
-- **Zero-Micromanagement Toggle:** Simple in-game keybind / HUD panel to turn automation **ON / OFF** and monitor active tasks.
-- **Season-Aware:** Reads the in-game calendar to plant and harvest crops in the right month automatically.
-- **Safe & Modular:** Built phase-by-phase so every subsystem is testable in-game before moving to the next.
-
----
-
-## Roadmap
-
-- [x] **Phase 1 — Mod Skeleton & Scanner**
-  - `modDesc.xml` + `AutoFarmDirector.lua` entry point
-  - ON/OFF toggle keybind (`Alt + F`), HUD toggle (`Alt + H`), Manual scan (`Alt + S`) & minimal status overlay (HUD)
-  - Modular feature toggles in `Config.lua` (Harvest, Cultivate, Seed, Fertilize, Weed, Seasonal Planting, Auto-Sell, Auto-Buy Vehicles, Auto-Buy Land, Courseplay Bridge)
-  - Live scanner for owned fields, crop growth states, fertilization/weed status, current month, and owned vehicles
-- [ ] **Phase 2 — Autonomous Fieldwork Dispatcher**
-  - Match idle tractors/harvesters/implements to pending field tasks
-  - Priority queue: **Harvest → Cultivate → Seed → Fertilize → Weed**
-  - Dispatch via native FS22 `AIJob` (with Courseplay hook planned)
-- [ ] **Phase 3 — Smart Seasonal Planning**
-  - Automatic crop selection per month based on owned implements & market prices
-  - Multi-field scheduling and collision/conflict avoidance (one active job per field)
-- [ ] **Phase 4 — Logistics & Supply Automation**
-  - Automatic seed/fertilizer/lime refill strategy (helper buy or station routing)
-  - Harvester unloading & grain selling/silo storage integration
-- [ ] **Phase 5 — Autonomous Expansion (Optional Modules)**
-  - Configurable auto-purchase of vehicles/implements when missing a required tool
-  - Configurable auto-purchase of adjacent farmlands when cash threshold is met
-  - Optional animal care & production chain monitoring
-- [ ] **Phase 6 — Config UI & Persistence**
-  - Clean in-game settings panel to toggle each automation module individually
-  - Save/load director state & rules per savegame XML
+- **Save Time & Effort:** Let your farm handle repetitive fieldwork automatically so you can focus on the parts of the game you enjoy most.
+- **Scale Your Farm Easily:** Manage multiple fields and vehicles smoothly as your operation grows from a small starter farm to a large enterprise.
+- **Play Your Way:** Not every player wants everything automated. Turn on only the features you want and keep manual control over the rest.
+- **Clean, Lightweight Overlay:** View your farm status, active modules, owned fields, current month, and idle/busy vehicles right on screen.
 
 ---
 
-## Planned Project Structure
+## Features & Functionality
 
-```text
-FS22_AutoFarmDirector/
-├── modDesc.xml                  # FS22 mod manifest (descVersion="80")
-├── icon.dds                     # Mod icon (planned)
-├── scripts/
-│   ├── AutoFarmDirector.lua     # Main mod entry point & mission lifecycle hooks
-│   ├── core/
-│   │   ├── FieldScanner.lua     # Scans fields, crops, growth, weeds, fertilizer
-│   │   ├── VehicleRegistry.lua  # Tracks owned vehicles, implements, and idle status
-│   │   ├── TaskQueue.lua        # Priority queue & field lock manager
-│   │   └── Config.lua           # Per-savegame settings persistence
-│   ├── dispatchers/
-│   │   ├── NativeAIDispatcher.lua
-│   │   └── CourseplayBridge.lua # Optional Courseplay integration
-│   ├── managers/
-│   │   ├── SeasonManager.lua    # Crop calendar & selection logic
-│   │   ├── SupplyManager.lua    # Seeds, fertilizer, fuel & lime handling
-│   │   └── EconomyManager.lua   # Auto buy land/vehicles & selling thresholds
-│   └── ui/
-│       └── DirectorHUD.lua      # Minimal ON/OFF status overlay
-├── build.bat                    # Packages the mod into FS22_AutoFarmDirector.zip
-├── .gitignore
-├── LICENSE
-└── README.md
-```
+- **Master ON / OFF Switch:** Instantly enable or pause the entire director at any time with a single shortcut.
+- **Live Farm Overview:** Automatically tracks your owned fields, crop growth states, current in-game month, and all owned vehicles (tractors, harvesters, implements, idle vs. busy).
+- **Modular Feature Controls:** Every automation system is built to be toggled independently:
+  - **Harvesting** — Automatic crop harvesting
+  - **Cultivating** — Automatic soil preparation
+  - **Seeding & Planting** — Automatic sowing with seasonal crop awareness
+  - **Fertilizing** — Automatic field fertilization for higher yields
+  - **Weeding** — Automatic weed control
+  - **Smart Seasonal Planning** — Matches crops to the right planting months
+  - **Supply Management** — Automatic refill handling for seeds, fertilizer, and more
+  - **Auto-Sell** *(off by default)* — Optional automatic crop selling
+  - **Auto-Buy Vehicles** *(off by default)* — Optional equipment purchasing when needed
+  - **Auto-Buy Land** *(off by default)* — Optional farmland expansion when cash is available
+- **Compact Status HUD:** Show or hide the on-screen status bar whenever you want a clean view.
 
 ---
 
-## Development Setup
+## Default Controls
 
-1. Clone this repository:
-   ```bash
-   git clone https://github.com/itsfahimm/FS22_AutoFarmDirector.git
-   ```
-2. Install **Farming Simulator 22** (PC).
-3. Run `build.bat` to package and copy `FS22_AutoFarmDirector.zip` directly into your `mods` folder:
+| Shortcut | Action |
+|---|---|
+| **`Left Alt + F`** | Turn Auto Farm Director **ON / OFF** |
+| **`Left Alt + H`** | Show / Hide the Status HUD |
+| **`Left Alt + S`** | Force an immediate farm scan |
+
+---
+
+## How to Install
+
+1. Download **`FS22_AutoFarmDirector.zip`**.
+2. Do **not** unzip the file.
+3. Place `FS22_AutoFarmDirector.zip` directly inside your Farming Simulator 22 `mods` folder:
    ```text
    Documents\My Games\FarmingSimulator2022\mods\
    ```
-4. Enable **Auto Farm Director** in the in-game Mods screen when loading your savegame.
-5. Check `log.txt` in your FS22 user folder for `[AutoFarmDirector]` debug output.
-
----
-
-## Contributing
-
-This project is open source under the **MIT License**. Issues, ideas, and pull requests are welcome as each phase rolls out.
+   *(If you use OneDrive, check `OneDrive\Documents\My Games\FarmingSimulator2022\mods\`.)*
+4. Launch **Farming Simulator 22**, select your savegame, enable **Auto Farm Director** in the Mods list, and press **Start**.
 
 ---
 
 ## License
 
-Released under the [MIT License](LICENSE).
+MIT License — © itsfahimm

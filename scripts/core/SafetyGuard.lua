@@ -188,8 +188,47 @@ local function isVehicleBlockedAhead(vehicle, allVehicles)
     return blocked, blocker
 end
 
--- Request an idle owned vehicle to move aside perpendicular to the active vehicle's path
-local function triggerStepAside(activeVehicle, blocker, farmId)
+-- Pick the most open escape direction around blocker (Right, Left, Forward, Reverse)
+local function findClearStepAsideTarget(activeVehicle, blocker, allVehicles)
+    local tx, tz = nil, nil
+    pcall(function()
+        local bx, _, bz = getWorldTranslation(blocker.rootNode)
+        local fx, _, fz = localDirectionToWorld(activeVehicle.rootNode, 0, 0, 1)
+        local fLen = math.sqrt(fx * fx + fz * fz)
+        if fLen < 0.001 then return end
+        fx, fz = fx / fLen, fz / fLen
+
+        local d = AFDSafetyGuard.STEP_ASIDE_DIST_M
+        local candidates = {
+            { x = bx + fz * d,  z = bz - fx * d },  -- Right of active path
+            { x = bx - fz * d,  z = bz + fx * d },  -- Left of active path
+            { x = bx + fx * d,  z = bz + fz * d },  -- Forward along path
+            { x = bx - fx * d,  z = bz - fz * d },  -- Reverse along path
+        }
+
+        local bestClearance = -1
+        for _, cand in ipairs(candidates) do
+            local minDist = math.huge
+            for _, other in ipairs(allVehicles or {}) do
+                if other ~= blocker and not other.isDeleted and other.rootNode ~= nil then
+                    local ox, _, oz = getWorldTranslation(other.rootNode)
+                    local dist = math.sqrt((ox - cand.x) ^ 2 + (oz - cand.z) ^ 2)
+                    if dist < minDist then
+                        minDist = dist
+                    end
+                end
+            end
+            if minDist > bestClearance then
+                bestClearance = minDist
+                tx, tz = cand.x, cand.z
+            end
+        end
+    end)
+    return tx, tz
+end
+
+-- Request an idle owned vehicle to start its engine and move into the clearest open direction
+local function triggerStepAside(activeVehicle, blocker, farmId, allVehicles)
     if blocker == nil or blocker.isDeleted then return false end
     if AFDSafetyGuard.stepAsideJobs[blocker.id] ~= nil then return true end
 
@@ -202,19 +241,18 @@ local function triggerStepAside(activeVehicle, blocker, farmId)
         or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(blocker.id))
     if isBlockerActive then return false end
 
-    local tx, tz = nil, nil
-    pcall(function()
-        local bx, _, bz = getWorldTranslation(blocker.rootNode)
-        local fx, _, fz = localDirectionToWorld(activeVehicle.rootNode, 0, 0, 1)
-        local fLen = math.sqrt(fx * fx + fz * fz)
-        if fLen < 0.001 then return end
-        fx, fz = fx / fLen, fz / fLen
-        -- Right-hand perpendicular vector: (fz, -fx)
-        tx = bx + fz * AFDSafetyGuard.STEP_ASIDE_DIST_M
-        tz = bz - fx * AFDSafetyGuard.STEP_ASIDE_DIST_M
-    end)
-
+    local tx, tz = findClearStepAsideTarget(activeVehicle, blocker, allVehicles)
     if tx == nil or tz == nil then return false end
+
+    -- Start the idle vehicle's engine and release brake so it actually drives away
+    pcall(function()
+        if blocker.getIsMotorStarted ~= nil and not blocker:getIsMotorStarted() and blocker.startMotor ~= nil then
+            blocker:startMotor()
+        end
+        if blocker.setBrakePedalInput ~= nil then
+            blocker:setBrakePedalInput(0)
+        end
+    end)
 
     AFDSafetyGuard.stepAsideJobs[blocker.id] = {
         vehicle = blocker,
@@ -224,7 +262,7 @@ local function triggerStepAside(activeVehicle, blocker, farmId)
     }
     AFDSafetyGuard.stats.steppedAside = AFDSafetyGuard.stats.steppedAside + 1
     local bName = blocker.getName ~= nil and blocker:getName() or "Idle Vehicle"
-    AutoFarmDirector.log("Auto Step-Aside triggered for parked vehicle: " .. bName)
+    AutoFarmDirector.log("Auto Step-Aside started (clear direction): " .. bName)
     return true
 end
 
@@ -340,7 +378,7 @@ function AFDSafetyGuard.tick(dt)
                     AutoFarmDirector.log("Yielding for obstacle ahead: " .. vName)
                 end
                 -- If the blocking vehicle is one of our idle parked vehicles, move it aside automatically!
-                triggerStepAside(v, blocker, farmId)
+                triggerStepAside(v, blocker, farmId, allVehicles)
                 -- Actively hold/brake safely while obstacle is in front cone
                 pcall(function()
                     if v.setAccelerationPedalInput ~= nil then

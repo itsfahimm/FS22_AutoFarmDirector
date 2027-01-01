@@ -4,7 +4,7 @@
 
 AFDEconomyManager = {}
 AFDEconomyManager.cooldownTimer = 0
-AFDEconomyManager.PURCHASE_COOLDOWN_MS = 60000 -- at most 1 auto-buy check per 60s
+AFDEconomyManager.PURCHASE_COOLDOWN_MS = 180000 -- 3 min cooldown between expansion checks
 AFDEconomyManager.lastEconomyNote = "Idle"
 
 local ROLE_CATEGORIES = {
@@ -96,6 +96,10 @@ end
 function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
     local mode = AFDConfig.get("mode_buyLand") or "OFF"
     if mode == "OFF" then
+        return false
+    end
+    -- Work existing fields first before recommending/buying more land
+    if AFDTaskQueue ~= nil and AFDTaskQueue.getPendingCount() > 0 then
         return false
     end
     if g_farmlandManager == nil then

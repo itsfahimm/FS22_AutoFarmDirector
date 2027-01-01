@@ -1,5 +1,6 @@
--- AutoFarmDirector - Field Scanner (5-point sampling + groundType detection)
--- Scans all fields owned by the player's farm and classifies their true state.
+-- AutoFarmDirector - Field Scanner (Real FS22 GIANTS Engine 9 APIs)
+-- Credit: XE Fahim JR
+-- Uses FSDensityMapUtil + fieldGroundSystem with 5-point sampling and diagnostic logging.
 
 AFDFieldScanner = {}
 AFDFieldScanner.lastScan = {
@@ -32,7 +33,7 @@ function AFDFieldScanner.getPlayerFarmId()
 end
 
 local function isGroundCultivated(groundType)
-    if groundType == nil then return false end
+    if groundType == nil or groundType == 0 then return false end
     if FieldGroundType ~= nil then
         return groundType == FieldGroundType.CULTIVATED
             or groundType == FieldGroundType.PLOWED
@@ -42,15 +43,79 @@ local function isGroundCultivated(groundType)
     return false
 end
 
-local function isGroundHarvestedOrBare(groundType)
-    if groundType == nil then return true end
-    if FieldGroundType ~= nil then
-        return groundType == FieldGroundType.HARVEST_READY
-            or groundType == FieldGroundType.HARVEST_READY_OTHER
-            or groundType == FieldGroundType.STUBBLE_TILLAGE
-            or groundType == FieldGroundType.NONE
+local function readGroundValue(mapEnum, x, z)
+    local val = 0
+    if g_currentMission == nil or g_currentMission.fieldGroundSystem == nil or mapEnum == nil then
+        return 0
     end
-    return false
+    pcall(function()
+        local fgs = g_currentMission.fieldGroundSystem
+        if fgs.getValueAtWorldPos ~= nil then
+            val = fgs:getValueAtWorldPos(mapEnum, x, z) or 0
+        end
+    end)
+    return val
+end
+
+local function readFruitAtPoint(x, z)
+    local fruitTypeIndex = 0
+    local growthState = 0
+    pcall(function()
+        if FSDensityMapUtil ~= nil and FSDensityMapUtil.getFruitTypeIndexAtWorldPos ~= nil then
+            fruitTypeIndex, growthState = FSDensityMapUtil.getFruitTypeIndexAtWorldPos(x, z)
+            fruitTypeIndex = fruitTypeIndex or 0
+            growthState = growthState or 0
+        end
+    end)
+    if fruitTypeIndex == 0 and g_fruitTypeManager ~= nil and FSDensityMapUtil ~= nil and FSDensityMapUtil.getFruitArea ~= nil then
+        pcall(function()
+            local half = 2.0
+            for _, ft in ipairs(g_fruitTypeManager:getFruitTypes() or {}) do
+                if ft.index ~= nil and ft.minHarvestingGrowthState ~= nil then
+                    local area = FSDensityMapUtil.getFruitArea(
+                        ft.index,
+                        x - half, z - half,
+                        x + half, z - half,
+                        x - half, z + half,
+                        nil, false
+                    )
+                    if area ~= nil and area > 0.1 then
+                        fruitTypeIndex = ft.index
+                        -- Check if harvest ready
+                        local hArea = FSDensityMapUtil.getFruitArea(
+                            ft.index,
+                            x - half, z - half,
+                            x + half, z - half,
+                            x - half, z + half,
+                            ft.minHarvestingGrowthState, false
+                        )
+                        if hArea ~= nil and hArea > 0.1 then
+                            growthState = ft.minHarvestingGrowthState
+                        else
+                            growthState = 1
+                        end
+                        return
+                    end
+                end
+            end
+        end)
+    end
+    return fruitTypeIndex, growthState
+end
+
+local function readWeedAtPoint(x, z)
+    local weed = 0
+    pcall(function()
+        if g_currentMission ~= nil and g_currentMission.weedSystem ~= nil and g_currentMission.weedSystem.getMapHasWeed ~= nil then
+            if FSDensityMapUtil ~= nil and FSDensityMapUtil.getWeedSystem ~= nil then
+                weed = 0
+            end
+        end
+        if FieldDensityMap ~= nil and FieldDensityMap.WEED_STATE ~= nil then
+            weed = readGroundValue(FieldDensityMap.WEED_STATE, x, z)
+        end
+    end)
+    return weed
 end
 
 function AFDFieldScanner.scan()
@@ -88,7 +153,7 @@ function AFDFieldScanner.scan()
                     posZ = posZ,
                     fruitName = "NONE",
                     growthState = 0,
-                    groundType = nil,
+                    groundType = 0,
                     readyToHarvest = false,
                     needsCultivation = false,
                     sprayLevel = 0,
@@ -96,7 +161,6 @@ function AFDFieldScanner.scan()
                     status = "NEEDS_CULTIVATE",
                 }
 
-                -- 5-point sampling (center + 4 offsets) to avoid missing crop state on irregular fields
                 local samplePoints = {
                     { x = posX,          z = posZ },
                     { x = posX + offset, z = posZ },
@@ -107,54 +171,49 @@ function AFDFieldScanner.scan()
 
                 local foundCrop = false
                 local foundCultivated = false
-                local ok = pcall(function()
-                    for _, pt in ipairs(samplePoints) do
-                        local data = FSDensityMapUtil.getFieldDataAtWorldPosition(pt.x, 0, pt.z)
-                        if data ~= nil then
-                            local gState = data.fruitGrowthState or data.growthState or 0
-                            local gType = data.groundType
-                            if (data.sprayLevel or 0) > info.sprayLevel then
-                                info.sprayLevel = data.sprayLevel or 0
-                            end
-                            if (data.weedState or 0) > info.weedState then
-                                info.weedState = data.weedState or 0
-                            end
-                            if isGroundCultivated(gType) then
-                                foundCultivated = true
-                                info.groundType = gType
-                            elseif info.groundType == nil then
-                                info.groundType = gType
-                            end
+                local foundAnyGround = false
 
-                            if data.fruitType ~= nil and g_fruitTypeManager ~= nil then
-                                local ft = g_fruitTypeManager:getFruitTypeByIndex(data.fruitType)
-                                if ft ~= nil and ft.name ~= nil and ft.name ~= "UNKNOWN" and gState > 0 then
-                                    foundCrop = true
-                                    info.fruitName = ft.name
-                                    if gState > info.growthState then
-                                        info.growthState = gState
-                                    end
-                                    if ft.minHarvestingGrowthState ~= nil
-                                        and gState >= ft.minHarvestingGrowthState
-                                        and gState <= (ft.maxHarvestingGrowthState or ft.minHarvestingGrowthState) then
-                                        info.readyToHarvest = true
-                                    end
-                                end
+                for _, pt in ipairs(samplePoints) do
+                    local gType = FieldDensityMap and readGroundValue(FieldDensityMap.GROUND_TYPE, pt.x, pt.z) or 0
+                    local spray = FieldDensityMap and readGroundValue(FieldDensityMap.SPRAY_LEVEL, pt.x, pt.z) or 0
+                    local weed = readWeedAtPoint(pt.x, pt.z)
+
+                    if spray > info.sprayLevel then info.sprayLevel = spray end
+                    if weed > info.weedState then info.weedState = weed end
+                    if gType > 0 then foundAnyGround = true end
+                    if isGroundCultivated(gType) then
+                        foundCultivated = true
+                        info.groundType = gType
+                    elseif info.groundType == 0 and gType > 0 then
+                        info.groundType = gType
+                    end
+
+                    local fIdx, gState = readFruitAtPoint(pt.x, pt.z)
+                    if fIdx > 0 and g_fruitTypeManager ~= nil then
+                        local ft = g_fruitTypeManager:getFruitTypeByIndex(fIdx)
+                        if ft ~= nil and ft.name ~= nil and gState > 0 then
+                            foundCrop = true
+                            info.fruitName = ft.name
+                            if gState > info.growthState then
+                                info.growthState = gState
+                            end
+                            if ft.minHarvestingGrowthState ~= nil
+                                and gState >= ft.minHarvestingGrowthState
+                                and gState <= (ft.maxHarvestingGrowthState or ft.minHarvestingGrowthState) then
+                                info.readyToHarvest = true
                             end
                         end
                     end
-                end)
+                end
 
-                if not ok then
-                    info.status = "SCAN_FALLBACK"
-                elseif info.readyToHarvest then
+                if info.readyToHarvest then
                     info.status = "HARVEST"
                 elseif foundCrop and info.growthState > 0 then
                     info.status = "GROWING"
                 elseif foundCultivated then
                     info.status = "CULTIVATED"
                     info.needsCultivation = false
-                elseif isGroundHarvestedOrBare(info.groundType) then
+                elseif foundAnyGround then
                     info.status = "NEEDS_CULTIVATE"
                     info.needsCultivation = true
                 else

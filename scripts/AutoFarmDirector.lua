@@ -253,6 +253,15 @@ function AutoFarmDirector.runScan(reason)
             vScan.idle,
             vScan.active
         ))
+        if tostring(reason) == "manual scan" or tostring(reason) == "initial load" then
+            for _, fi in ipairs(fScan.fields or {}) do
+                AutoFarmDirector.log(string.format(
+                    "  Field #%d | status=%s | fruit=%s (g=%d) | ground=%d | spray=%d | weed=%d",
+                    fi.fieldId, tostring(fi.status), tostring(fi.fruitName),
+                    fi.growthState, fi.groundType or 0, fi.sprayLevel or 0, fi.weedState or 0
+                ))
+            end
+        end
     end
 end
 

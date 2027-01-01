@@ -23,9 +23,10 @@ An autonomous **AI Farm Director** Lua mod for **Farming Simulator 22**. Instead
 
 ## Roadmap
 
-- [ ] **Phase 1 — Mod Skeleton & Scanner**
+- [x] **Phase 1 — Mod Skeleton & Scanner**
   - `modDesc.xml` + `AutoFarmDirector.lua` entry point
-  - ON/OFF toggle keybind & minimal status overlay (HUD)
+  - ON/OFF toggle keybind (`Alt + F`), HUD toggle (`Alt + H`), Manual scan (`Alt + S`) & minimal status overlay (HUD)
+  - Modular feature toggles in `Config.lua` (Harvest, Cultivate, Seed, Fertilize, Weed, Seasonal Planting, Auto-Sell, Auto-Buy Vehicles, Auto-Buy Land, Courseplay Bridge)
   - Live scanner for owned fields, crop growth states, fertilization/weed status, current month, and owned vehicles
 - [ ] **Phase 2 — Autonomous Fieldwork Dispatcher**
   - Match idle tractors/harvesters/implements to pending field tasks
@@ -84,7 +85,7 @@ FS22_AutoFarmDirector/
    git clone https://github.com/itsfahimm/FS22_AutoFarmDirector.git
    ```
 2. Install **Farming Simulator 22** (PC).
-3. *(Coming in Phase 1)* Run `build.bat` to package and copy `FS22_AutoFarmDirector.zip` directly into your `mods` folder:
+3. Run `build.bat` to package and copy `FS22_AutoFarmDirector.zip` directly into your `mods` folder:
    ```text
    Documents\My Games\FarmingSimulator2022\mods\
    ```

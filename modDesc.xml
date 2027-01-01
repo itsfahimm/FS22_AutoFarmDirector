@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8" standalone="no" ?>
+<modDesc descVersion="80">
+    <author>itsfahimm</author>
+    <version>0.1.0.0</version>
+    <title>
+        <en>Auto Farm Director</en>
+    </title>
+    <description>
+        <en><![CDATA[An autonomous AI Farm Director for Farming Simulator 22.
+
+Phase 1 (Current):
+- Master ON/OFF toggle and modular per-feature settings (Fieldwork, Harvest, Cultivate, Seed, Fertilize, Weed, Auto-Buy Land, Auto-Buy Vehicles, Auto-Sell, Courseplay bridge)
+- Live FieldScanner (owned fields, crop states, current month)
+- Live VehicleRegistry (owned tractors, harvesters, implements, idle status)
+- Compact on-screen Director HUD overlay
+
+Default Shortcuts:
+- Left Alt + F : Toggle Auto Farm Director ON / OFF
+- Left Alt + H : Show / Hide Director HUD
+- Left Alt + S : Force immediate farm scan (logs to log.txt)]]></en>
+    </description>
+    <multiplayer supported="false"/>
+
+    <extraSourceFiles>
+        <sourceFile filename="scripts/core/Config.lua"/>
+        <sourceFile filename="scripts/core/FieldScanner.lua"/>
+        <sourceFile filename="scripts/core/VehicleRegistry.lua"/>
+        <sourceFile filename="scripts/ui/DirectorHUD.lua"/>
+        <sourceFile filename="scripts/AutoFarmDirector.lua"/>
+    </extraSourceFiles>
+
+    <actions>
+        <action name="AFD_TOGGLE_ENABLED" axisType="HALF"/>
+        <action name="AFD_TOGGLE_HUD" axisType="HALF"/>
+        <action name="AFD_FORCE_SCAN" axisType="HALF"/>
+    </actions>
+
+    <inputBinding>
+        <actionBinding action="AFD_TOGGLE_ENABLED">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_f"/>
+        </actionBinding>
+        <actionBinding action="AFD_TOGGLE_HUD">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_h"/>
+        </actionBinding>
+        <actionBinding action="AFD_FORCE_SCAN">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_s"/>
+        </actionBinding>
+    </inputBinding>
+
+    <l10n>
+        <text name="input_AFD_TOGGLE_ENABLED">
+            <en>AFD: Toggle Director ON/OFF</en>
+        </text>
+        <text name="input_AFD_TOGGLE_HUD">
+            <en>AFD: Show/Hide Status HUD</en>
+        </text>
+        <text name="input_AFD_FORCE_SCAN">
+            <en>AFD: Force Farm Scan</en>
+        </text>
+    </l10n>
+</modDesc>

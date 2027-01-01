@@ -1,0 +1,62 @@
+-- AutoFarmDirector - Minimal On-Screen Status HUD
+-- Compact overlay showing ON/OFF state, active modules, field & vehicle summary.
+
+AFDDirectorHUD = {}
+
+function AFDDirectorHUD.draw()
+    if not AFDConfig.get("hudVisible") then
+        return
+    end
+    if g_currentMission == nil or g_gui == nil then
+        return
+    end
+    if g_gui:getIsGuiVisible() then
+        return
+    end
+
+    local enabled = AFDConfig.get("enabled")
+    local fields = AFDFieldScanner.lastScan
+    local vehicles = AFDVehicleRegistry.lastScan
+
+    local x = 0.015
+    local y = 0.56
+    local lineH = 0.019
+    local textSize = 0.013
+
+    setTextAlignment(RenderText.ALIGN_LEFT)
+    setTextBold(true)
+
+    -- Header
+    if enabled then
+        setTextColor(0.35, 1.0, 0.45, 1.0)
+        renderText(x, y, textSize + 0.002, "Auto Farm Director: ON")
+    else
+        setTextColor(1.0, 0.45, 0.35, 1.0)
+        renderText(x, y, textSize + 0.002, "Auto Farm Director: OFF")
+    end
+
+    setTextBold(false)
+    setTextColor(0.95, 0.95, 0.95, 0.95)
+
+    local y1 = y - lineH
+    renderText(x, y1, textSize, string.format("Month: %s | Owned Fields: %d", fields.periodName or "N/A", fields.totalOwned or 0))
+
+    local y2 = y1 - lineH
+    renderText(x, y2, textSize, string.format("Vehicles: %d total (Idle: %d | Busy: %d)", vehicles.total or 0, vehicles.idle or 0, vehicles.active or 0))
+
+    local y3 = y2 - lineH
+    local modules = AFDConfig.getActiveModulesSummary()
+    if modules == "" then
+        modules = "None"
+    end
+    setTextColor(0.75, 0.90, 1.0, 0.95)
+    renderText(x, y3, textSize - 0.001, "Modules: " .. modules)
+
+    local y4 = y3 - lineH
+    setTextColor(0.80, 0.80, 0.80, 0.80)
+    renderText(x, y4, textSize - 0.002, "[Alt+F] ON/OFF  [Alt+H] HUD  [Alt+S] Scan")
+
+    -- Reset text state
+    setTextColor(1, 1, 1, 1)
+    setTextAlignment(RenderText.ALIGN_LEFT)
+end

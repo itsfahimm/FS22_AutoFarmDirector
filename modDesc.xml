@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="80">
-    <author>itsfahimm</author>
+    <author>XE Fahim JR</author>
     <version>0.4.0.0</version>
     <title>
         <en>Auto Farm Director</en>
     </title>
     <description>
-        <en><![CDATA[An autonomous AI Farm Director for Farming Simulator 22 by itsfahimm.
+        <en><![CDATA[An autonomous, premium AI Farm Director for Farming Simulator 22 by XE Fahim JR.
 
 Features:
 - Master ON/OFF toggle and in-game modular Settings Panel (Left Alt + M)
@@ -38,11 +38,14 @@ Default Shortcuts:
         <sourceFile filename="scripts/managers/SeasonManager.lua"/>
         <sourceFile filename="scripts/managers/SupplyManager.lua"/>
         <sourceFile filename="scripts/managers/BaleManager.lua"/>
+        <sourceFile filename="scripts/managers/FarmMonitor.lua"/>
+        <sourceFile filename="scripts/managers/BuildingManager.lua"/>
         <sourceFile filename="scripts/managers/EconomyManager.lua"/>
         <sourceFile filename="scripts/dispatchers/AIDispatcher.lua"/>
         <sourceFile filename="scripts/dispatchers/UnloadDispatcher.lua"/>
         <sourceFile filename="scripts/ui/DirectorHUD.lua"/>
         <sourceFile filename="scripts/ui/SettingsPanel.lua"/>
+        <sourceFile filename="scripts/ui/ApprovalPopup.lua"/>
         <sourceFile filename="scripts/AutoFarmDirector.lua"/>
     </extraSourceFiles>
 

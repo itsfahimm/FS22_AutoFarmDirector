@@ -8,7 +8,7 @@
 ![Version](https://img.shields.io/badge/Version-0.4.0-blue?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)
 
-**Auto Farm Director** is an all-in-one farm automation mod for **Farming Simulator 22** by **itsfahimm**. Run a huge farm effortlessly without micromanaging every tractor, harvester, and field—while keeping full control to turn any individual feature **ON** or **OFF** to match your own play style.
+**Auto Farm Director** is an all-in-one, premium farm automation mod for **Farming Simulator 22** by **XE Fahim JR**. Run a huge farm effortlessly without micromanaging every tractor, harvester, and field—while keeping full control with **`OFF` / `ASK` / `AUTO`** modes for every major system.
 
 ---
 
@@ -42,6 +42,18 @@ Running dozens of fields and machines by hand can quickly become overwhelming. *
 
 ---
 
+## Smart 3-Mode Controls (`OFF` / `ASK` / `AUTO`)
+
+Choose exactly how much automation you want on every major system:
+
+- **`OFF`:** Completely disabled — full manual control.
+- **`ASK`:** Shows a custom on-screen recommendation popup — press **`[Y]` / Click Approve** or **`[N]` / Click Skip**.
+- **`AUTO`:** Handles everything automatically within your safety rules.
+
+Includes **Quick Money Tools** (`+€100,000`, `+€1,000,000`, **`UNLIMITED`**), **Animal & Production Monitoring**, **Vehicle Repair Alerts**, **Weather Harvest Warnings**, **Building Recommendations**, **Road Waypoint Recording**, and **Smart Seasonal Planting**.
+
+---
+
 ## Default Controls
 
 | Shortcut | Action |
@@ -69,4 +81,4 @@ Running dozens of fields and machines by hand can quickly become overwhelming. *
 
 ## License
 
-MIT License — © itsfahimm
+MIT License — © **XE Fahim JR** (itsfahimm)

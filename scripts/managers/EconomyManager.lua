@@ -94,7 +94,8 @@ local function buyStoreItem(storeItem, farmId)
 end
 
 function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
-    if not AFDConfig.get("autoBuyLand") then
+    local mode = AFDConfig.get("mode_buyLand") or "OFF"
+    if mode == "OFF" then
         return false
     end
     if g_farmlandManager == nil then
@@ -104,6 +105,7 @@ function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
     local reserve = AFDConfig.get("minCashReserve") or 50000
     local bestLand = nil
     local bestPrice = math.huge
+    local cheapestUnownedPrice = math.huge
 
     local ok = pcall(function()
         local farmlands = g_farmlandManager:getFarmlands() or {}
@@ -111,6 +113,7 @@ function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
             local owner = g_farmlandManager:getFarmlandOwner(land.id)
             local price = land.price or 0
             if owner == 0 and price > 0 and land.showOnFarmlandsScreen ~= false then
+                if price < cheapestUnownedPrice then cheapestUnownedPrice = price end
                 if price < bestPrice and (cash - price) >= reserve then
                     bestLand = land
                     bestPrice = price
@@ -119,34 +122,52 @@ function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
         end
     end)
 
-    if not ok or bestLand == nil then
+    if not ok then return false end
+    if bestLand == nil then
+        if cheapestUnownedPrice < math.huge and AFDFarmMonitor ~= nil then
+            AFDFarmMonitor.suggestUnlimitedCash(string.format("Need €%d for next farmland. Set Unlimited Money?", math.floor(cheapestUnownedPrice)))
+        end
         return false
     end
 
-    local bought = pcall(function()
-        if g_server ~= nil and g_farmlandManager.setLandOwnership ~= nil then
-            g_farmlandManager:setLandOwnership(bestLand.id, farmId)
-            if g_currentMission ~= nil and g_currentMission.addMoney ~= nil then
-                g_currentMission:addMoney(-bestPrice, farmId, MoneyType and MoneyType.FIELD_BUY or nil, true)
+    local function doPurchase()
+        local bought = pcall(function()
+            if g_server ~= nil and g_farmlandManager.setLandOwnership ~= nil then
+                g_farmlandManager:setLandOwnership(bestLand.id, farmId)
+                if g_currentMission ~= nil and g_currentMission.addMoney ~= nil then
+                    g_currentMission:addMoney(-bestPrice, farmId, MoneyType and MoneyType.FIELD_BUY or nil, true)
+                end
+            elseif g_client ~= nil and g_client:getServerConnection() ~= nil and FarmlandStateEvent ~= nil then
+                g_client:getServerConnection():sendEvent(FarmlandStateEvent.new(bestLand.id, farmId, true))
             end
-        elseif g_client ~= nil and g_client:getServerConnection() ~= nil and FarmlandStateEvent ~= nil then
-            g_client:getServerConnection():sendEvent(FarmlandStateEvent.new(bestLand.id, farmId, true))
+        end)
+        if bought then
+            AFDEconomyManager.lastEconomyNote = string.format("Bought Farmland #%d (€%d)", bestLand.id, math.floor(bestPrice))
+            AutoFarmDirector.log(AFDEconomyManager.lastEconomyNote)
+            if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
+                g_currentMission:showBlinkingWarning("AFD: " .. AFDEconomyManager.lastEconomyNote, 3000)
+            end
         end
-    end)
+        return bought
+    end
 
-    if bought then
-        AFDEconomyManager.lastEconomyNote = string.format("Bought Farmland #%d (€%d)", bestLand.id, math.floor(bestPrice))
-        AutoFarmDirector.log(AFDEconomyManager.lastEconomyNote)
-        if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
-            g_currentMission:showBlinkingWarning("AFD: " .. AFDEconomyManager.lastEconomyNote, 3000)
-        end
+    if mode == "ASK" and AFDApprovalPopup ~= nil then
+        AFDApprovalPopup.enqueue(
+            string.format("Buy Farmland #%d?", bestLand.id),
+            string.format("Price: €%d — approve to expand your farm?", math.floor(bestPrice)),
+            doPurchase,
+            nil,
+            "buy_land_" .. tostring(bestLand.id)
+        )
         return true
     end
-    return false
+
+    return doPurchase()
 end
 
 function AFDEconomyManager.tryBuyMissingEquipment(farmId, cash)
-    if not AFDConfig.get("autoBuyVehicles") then
+    local mode = AFDConfig.get("mode_buyVehicles") or "OFF"
+    if mode == "OFF" then
         return nil
     end
 
@@ -179,16 +200,31 @@ function AFDEconomyManager.tryBuyMissingEquipment(farmId, cash)
         if not hasRole[role] then
             local item, price = findCheapestStoreItemForRole(role, availableBudget)
             if item ~= nil then
-                local bought, err = buyStoreItem(item, farmId)
-                if bought then
-                    AFDEconomyManager.lastEconomyNote = string.format("Auto-bought %s: %s (€%d)", role, tostring(item.name or role), math.floor(price))
-                    AutoFarmDirector.log(AFDEconomyManager.lastEconomyNote)
-                    if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
-                        g_currentMission:showBlinkingWarning("AFD: " .. AFDEconomyManager.lastEconomyNote, 3500)
+                local function doBuy()
+                    local bought, err = buyStoreItem(item, farmId)
+                    if bought then
+                        AFDEconomyManager.lastEconomyNote = string.format("Auto-bought %s: %s (€%d)", role, tostring(item.name or role), math.floor(price))
+                        AutoFarmDirector.log(AFDEconomyManager.lastEconomyNote)
+                        if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
+                            g_currentMission:showBlinkingWarning("AFD: " .. AFDEconomyManager.lastEconomyNote, 3500)
+                        end
+                    else
+                        AutoFarmDirector.log(string.format("Auto-buy failed for %s: %s", role, tostring(err)))
                     end
+                end
+
+                if mode == "ASK" and AFDApprovalPopup ~= nil then
+                    AFDApprovalPopup.enqueue(
+                        "Buy Missing " .. role .. "?",
+                        string.format("%s (€%d) — approve purchase?", tostring(item.name or role), math.floor(price)),
+                        doBuy,
+                        nil,
+                        "buy_veh_" .. role
+                    )
                     return { role }
                 else
-                    AutoFarmDirector.log(string.format("Auto-buy failed for %s: %s", role, tostring(err)))
+                    doBuy()
+                    return { role }
                 end
             else
                 AFDEconomyManager.lastEconomyNote = string.format("Missing %s (budget €%d)", role, math.floor(availableBudget))
@@ -203,7 +239,7 @@ function AFDEconomyManager.tick(dt)
     if not AFDConfig.get("enabled") then
         return
     end
-    if not AFDConfig.get("autoBuyLand") and not AFDConfig.get("autoBuyVehicles") then
+    if (AFDConfig.get("mode_buyLand") == "OFF") and (AFDConfig.get("mode_buyVehicles") == "OFF") then
         return
     end
 

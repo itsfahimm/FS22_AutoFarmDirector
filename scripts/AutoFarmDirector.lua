@@ -24,6 +24,15 @@ function AutoFarmDirector:loadMap(name)
     if AFDUnloadDispatcher ~= nil then
         AFDUnloadDispatcher.clear()
     end
+    if AFDApprovalPopup ~= nil then
+        AFDApprovalPopup.clear()
+    end
+    if AFDFarmMonitor ~= nil then
+        AFDFarmMonitor.reset()
+    end
+    if AFDBuildingManager ~= nil then
+        AFDBuildingManager.reset()
+    end
     if AFDRoadNavigator ~= nil then
         AFDRoadNavigator.clearGraph()
     end
@@ -85,6 +94,15 @@ function AutoFarmDirector:deleteMap()
     if AFDUnloadDispatcher ~= nil then
         AFDUnloadDispatcher.clear()
     end
+    if AFDApprovalPopup ~= nil then
+        AFDApprovalPopup.clear()
+    end
+    if AFDFarmMonitor ~= nil then
+        AFDFarmMonitor.reset()
+    end
+    if AFDBuildingManager ~= nil then
+        AFDBuildingManager.reset()
+    end
     if AFDRoadNavigator ~= nil then
         AFDRoadNavigator.clearGraph()
     end
@@ -122,10 +140,19 @@ function AutoFarmDirector.registerActionEvents(target, isActiveForInput, isActiv
 end
 
 function AutoFarmDirector:keyEvent(unicode, sym, modifier, isDown)
-    if not isDown or not AFDSettingsPanel.isOpen then
+    if not isDown then
         return
     end
     if g_gui ~= nil and g_gui:getIsGuiVisible() then
+        return
+    end
+
+    -- Priority 1: Approval Popup [Y] / [N]
+    if AFDApprovalPopup ~= nil and AFDApprovalPopup.keyEvent(sym, isDown) then
+        return
+    end
+
+    if not AFDSettingsPanel.isOpen then
         return
     end
 
@@ -139,6 +166,9 @@ function AutoFarmDirector:keyEvent(unicode, sym, modifier, isDown)
 end
 
 function AutoFarmDirector:mouseEvent(posX, posY, isDown, isUp, button)
+    if AFDApprovalPopup ~= nil and AFDApprovalPopup.mouseEvent(posX, posY, isDown, button) then
+        return
+    end
     if AFDSettingsPanel ~= nil then
         AFDSettingsPanel.mouseEvent(posX, posY, isDown, isUp, button)
     end
@@ -201,6 +231,9 @@ function AutoFarmDirector.runScan(reason)
     if AFDBaleManager ~= nil then
         AFDBaleManager.tick()
     end
+    if AFDBuildingManager ~= nil then
+        AFDBuildingManager.tick()
+    end
 
     if AFDConfig.get("debugLogging") then
         AutoFarmDirector.log(string.format(
@@ -237,6 +270,9 @@ function AutoFarmDirector:update(dt)
     if AFDEconomyManager ~= nil then
         AFDEconomyManager.tick(dt)
     end
+    if AFDFarmMonitor ~= nil then
+        AFDFarmMonitor.tick(dt)
+    end
 
     local interval = AFDConfig.get("scanIntervalMs") or 5000
     AutoFarmDirector.scanTimer = AutoFarmDirector.scanTimer + dt
@@ -252,6 +288,9 @@ end
 function AutoFarmDirector:draw()
     AFDDirectorHUD.draw()
     AFDSettingsPanel.draw()
+    if AFDApprovalPopup ~= nil then
+        AFDApprovalPopup.draw()
+    end
 end
 
 addModEventListener(AutoFarmDirector)

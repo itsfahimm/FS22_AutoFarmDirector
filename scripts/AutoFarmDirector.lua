@@ -18,6 +18,9 @@ function AutoFarmDirector:loadMap(name)
     if AFDCourseGen ~= nil then
         AFDCourseGen.clearCache()
     end
+    if AFDRoadNavigator ~= nil then
+        AFDRoadNavigator.clearGraph()
+    end
     if AFDSafetyGuard ~= nil then
         AFDSafetyGuard.reset()
     end
@@ -59,6 +62,9 @@ function AutoFarmDirector:deleteMap()
     AFDTaskQueue.clear()
     if AFDCourseGen ~= nil then
         AFDCourseGen.clearCache()
+    end
+    if AFDRoadNavigator ~= nil then
+        AFDRoadNavigator.clearGraph()
     end
     if AFDSafetyGuard ~= nil then
         AFDSafetyGuard.reset()

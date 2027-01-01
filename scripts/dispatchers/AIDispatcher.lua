@@ -131,15 +131,23 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
             job.vehicleParameter:setVehicle(vehicle)
         end
 
-        -- Target safe inner field center with heading aligned to longest field edge
-        -- (avoids outer corners next to fences/trees/rivers that cause "target is unreachable!")
+        -- Target a safe inset corner along the longest edge (NOT the dead center!)
+        -- so FS22's native AI works 100% of the field instead of just the front half.
         local startX, startZ, startAngle = task.posX, task.posZ, 0
         if AFDCourseGen ~= nil then
             local course = AFDCourseGen.getOrCreateCourse(task, vehicle)
             if course ~= nil and course.waypoints ~= nil and #course.waypoints >= 2 then
-                local wp1 = course.waypoints[1]
-                local wp2 = course.waypoints[2]
-                local dx, dz = wp2.x - wp1.x, wp2.z - wp1.z
+                -- Pick first inner-lane point when available (safely away from outer fences/trees)
+                local p1, p2 = course.waypoints[1], course.waypoints[2]
+                for idx, wp in ipairs(course.waypoints) do
+                    if not wp.isHeadland and course.waypoints[idx + 1] ~= nil then
+                        p1 = wp
+                        p2 = course.waypoints[idx + 1]
+                        break
+                    end
+                end
+                startX, startZ = p1.x, p1.z
+                local dx, dz = p2.x - p1.x, p2.z - p1.z
                 if (dx * dx + dz * dz) > 0.01 and MathUtil ~= nil and MathUtil.getYRotationFromDirection ~= nil then
                     startAngle = MathUtil.getYRotationFromDirection(dx, dz)
                 end

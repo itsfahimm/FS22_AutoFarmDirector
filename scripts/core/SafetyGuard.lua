@@ -139,6 +139,27 @@ function AFDSafetyGuard.validateVehicleForTask(vehicle, task)
             AFDSafetyGuard.stats.rejected = AFDSafetyGuard.stats.rejected + 1
             return false, string.format("insufficient HP (%.0f < %.0f)", availHp, reqHp)
         end
+        -- Prevent dispatching empty fertilizer/seeder when helper auto-buy is OFF
+        if (task.taskType == "FERTILIZE" or task.taskType == "SEED") and not AFDConfig.get("autoRefill") then
+            local hasMaterial = false
+            pcall(function()
+                for _, att in ipairs(vehicle:getAttachedImplements() or {}) do
+                    local obj = att.object
+                    if obj ~= nil and obj.getFillUnits ~= nil and obj.getFillUnitFillLevelPercentage ~= nil then
+                        for idx, _ in pairs(obj:getFillUnits() or {}) do
+                            if (obj:getFillUnitFillLevelPercentage(idx) or 0) > 0.01 then
+                                hasMaterial = true
+                                break
+                            end
+                        end
+                    end
+                end
+            end)
+            if not hasMaterial then
+                AFDSafetyGuard.stats.rejected = AFDSafetyGuard.stats.rejected + 1
+                return false, "implement empty and autoRefill OFF"
+            end
+        end
     end
 
     return true, nil

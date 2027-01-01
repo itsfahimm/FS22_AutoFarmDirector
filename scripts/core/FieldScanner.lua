@@ -161,12 +161,17 @@ function AFDFieldScanner.scan()
                     status = "NEEDS_CULTIVATE",
                 }
 
+                -- 9-point (3x3) grid sampling so half-plowed / partially harvested fields are caught accurately
                 local samplePoints = {
                     { x = posX,          z = posZ },
                     { x = posX + offset, z = posZ },
                     { x = posX - offset, z = posZ },
                     { x = posX,          z = posZ + offset },
                     { x = posX,          z = posZ - offset },
+                    { x = posX + offset, z = posZ + offset },
+                    { x = posX - offset, z = posZ + offset },
+                    { x = posX + offset, z = posZ - offset },
+                    { x = posX - offset, z = posZ - offset },
                 }
 
                 local foundCrop = false

@@ -1,0 +1,13 @@
+# Built mod archives
+*.zip
+
+# Logs and backups
+*.log
+*.bak
+*.tmp
+
+# OS / IDE junk
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

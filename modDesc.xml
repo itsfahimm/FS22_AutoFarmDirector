@@ -30,6 +30,7 @@ Default Shortcuts:
         <sourceFile filename="scripts/core/VehicleRegistry.lua"/>
         <sourceFile filename="scripts/core/TaskQueue.lua"/>
         <sourceFile filename="scripts/core/SafetyGuard.lua"/>
+        <sourceFile filename="scripts/navigation/CourseGen.lua"/>
         <sourceFile filename="scripts/managers/SeasonManager.lua"/>
         <sourceFile filename="scripts/managers/SupplyManager.lua"/>
         <sourceFile filename="scripts/managers/EconomyManager.lua"/>

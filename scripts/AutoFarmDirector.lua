@@ -15,6 +15,9 @@ function AutoFarmDirector:loadMap(name)
     AutoFarmDirector.log(string.format("Loaded v%s on map '%s'", AutoFarmDirector.version, tostring(name)))
     AFDConfig.reset()
     AFDTaskQueue.clear()
+    if AFDCourseGen ~= nil then
+        AFDCourseGen.clearCache()
+    end
     if AFDSafetyGuard ~= nil then
         AFDSafetyGuard.reset()
     end
@@ -54,6 +57,9 @@ end
 function AutoFarmDirector:deleteMap()
     AutoFarmDirector.log("Unloading map")
     AFDTaskQueue.clear()
+    if AFDCourseGen ~= nil then
+        AFDCourseGen.clearCache()
+    end
     if AFDSafetyGuard ~= nil then
         AFDSafetyGuard.reset()
     end

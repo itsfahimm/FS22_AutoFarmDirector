@@ -174,6 +174,12 @@ function AFDAIDispatcher.tick(fieldScanResult)
                     end
 
                     if canDispatch then
+                        local courseSummary = ""
+                        if AFDCourseGen ~= nil then
+                            local course = AFDCourseGen.getOrCreateCourse(task, vehicle)
+                            courseSummary = " | " .. AFDCourseGen.getCourseSummary(course)
+                        end
+
                         local ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
                         if ok then
                             AFDTaskQueue.lockField(task.fieldId, vehicle.id, task.taskType)
@@ -183,7 +189,7 @@ function AFDAIDispatcher.tick(fieldScanResult)
 
                             local vName = vehicle.getName ~= nil and vehicle:getName() or "Vehicle"
                             AFDAIDispatcher.lastActionText = string.format("Field %d: %s%s (%s)", task.fieldId, task.taskType, seedNote, vName)
-                            AutoFarmDirector.log(string.format("Dispatched %s%s -> Field %d (%s)", task.taskType, seedNote, task.fieldId, vName))
+                            AutoFarmDirector.log(string.format("Dispatched %s%s -> Field %d (%s)%s", task.taskType, seedNote, task.fieldId, vName, courseSummary))
                             break
                         elseif AFDConfig.get("debugLogging") then
                             AutoFarmDirector.log(string.format("Skip Field %d (%s): %s", task.fieldId, task.taskType, tostring(err)))

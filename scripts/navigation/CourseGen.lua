@@ -93,19 +93,46 @@ local function getFieldBounds(fieldInfo)
     return minX, maxX, minZ, maxZ
 end
 
-local function addSegment(waypoints, x1, z1, x2, z2, isHeadland, laneIndex)
+-- Check whether (x, z) actually lies on owned/farmable field ground (handles L-shaped & curved fields)
+local function isPointInsideField(x, z, fieldFarmlandId)
+    local inside = true
+    pcall(function()
+        if g_farmlandManager ~= nil and fieldFarmlandId ~= nil then
+            local owner = g_farmlandManager:getFarmlandIdAtWorldPosition(x, z)
+            if owner ~= nil and owner ~= fieldFarmlandId then
+                inside = false
+                return
+            end
+        end
+        if FSDensityMapUtil ~= nil and FSDensityMapUtil.getFieldDataAtWorldPosition ~= nil then
+            local data = FSDensityMapUtil.getFieldDataAtWorldPosition(x, 0, z)
+            if data ~= nil and data.groundType ~= nil and FieldGroundType ~= nil then
+                if data.groundType == FieldGroundType.NONE and (data.fruitType == nil or data.fruitType == 0) then
+                    inside = false
+                end
+            end
+        end
+    end)
+    return inside
+end
+
+local function addSegment(waypoints, x1, z1, x2, z2, isHeadland, laneIndex, fieldFarmlandId)
     local dx = x2 - x1
     local dz = z2 - z1
     local len = math.sqrt(dx * dx + dz * dz)
     local steps = math.max(1, math.floor(len / AFDCourseGen.POINT_SPACING_M))
     for i = 0, steps do
         local t = i / steps
-        table.insert(waypoints, {
-            x = x1 + dx * t,
-            z = z1 + dz * t,
-            isHeadland = isHeadland,
-            laneIndex = laneIndex,
-        })
+        local px = x1 + dx * t
+        local pz = z1 + dz * t
+        if isPointInsideField(px, pz, fieldFarmlandId) then
+            table.insert(waypoints, {
+                x = px,
+                z = pz,
+                isHeadland = isHeadland,
+                laneIndex = laneIndex,
+            })
+        end
     end
 end
 
@@ -113,6 +140,7 @@ function AFDCourseGen.generateForField(fieldInfo, workWidth, numHeadlands)
     local width = math.max(workWidth or AFDCourseGen.DEFAULT_WIDTH, 1.5)
     local headlands = math.max(numHeadlands or AFDCourseGen.DEFAULT_HEADLANDS, 0)
     local minX, maxX, minZ, maxZ = getFieldBounds(fieldInfo)
+    local farmlandId = fieldInfo.farmlandId
 
     local waypoints = {}
     local inset = width * 0.5
@@ -127,10 +155,10 @@ function AFDCourseGen.generateForField(fieldInfo, workWidth, numHeadlands)
         if (x1 - x0) < width or (z1 - z0) < width then
             break
         end
-        addSegment(waypoints, x0, z0, x1, z0, true, h)
-        addSegment(waypoints, x1, z0, x1, z1, true, h)
-        addSegment(waypoints, x1, z1, x0, z1, true, h)
-        addSegment(waypoints, x0, z1, x0, z0, true, h)
+        addSegment(waypoints, x0, z0, x1, z0, true, h, farmlandId)
+        addSegment(waypoints, x1, z0, x1, z1, true, h, farmlandId)
+        addSegment(waypoints, x1, z1, x0, z1, true, h, farmlandId)
+        addSegment(waypoints, x0, z1, x0, z0, true, h, farmlandId)
         inset = inset + width
         hCount = h
     end
@@ -153,9 +181,9 @@ function AFDCourseGen.generateForField(fieldInfo, workWidth, numHeadlands)
             for i = 0, numLanes - 1 do
                 local lx = innerX0 + (i + 0.5) * step
                 if forward then
-                    addSegment(waypoints, lx, innerZ0, lx, innerZ1, false, i + 1)
+                    addSegment(waypoints, lx, innerZ0, lx, innerZ1, false, i + 1, farmlandId)
                 else
-                    addSegment(waypoints, lx, innerZ1, lx, innerZ0, false, i + 1)
+                    addSegment(waypoints, lx, innerZ1, lx, innerZ0, false, i + 1, farmlandId)
                 end
                 forward = not forward
                 lanes = lanes + 1
@@ -166,9 +194,9 @@ function AFDCourseGen.generateForField(fieldInfo, workWidth, numHeadlands)
             for i = 0, numLanes - 1 do
                 local lz = innerZ0 + (i + 0.5) * step
                 if forward then
-                    addSegment(waypoints, innerX0, lz, innerX1, lz, false, i + 1)
+                    addSegment(waypoints, innerX0, lz, innerX1, lz, false, i + 1, farmlandId)
                 else
-                    addSegment(waypoints, innerX1, lz, innerX0, lz, false, i + 1)
+                    addSegment(waypoints, innerX1, lz, innerX0, lz, false, i + 1, farmlandId)
                 end
                 forward = not forward
                 lanes = lanes + 1

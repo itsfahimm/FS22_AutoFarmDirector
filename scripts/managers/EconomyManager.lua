@@ -49,7 +49,13 @@ function AFDEconomyManager.tryBuyNextFarmland(farmId, cash)
     end
 
     local bought = pcall(function()
-        if g_client ~= nil and g_client:getServerConnection() ~= nil then
+        if g_server ~= nil and g_farmlandManager.setLandOwnership ~= nil then
+            -- Single-player / server-authoritative purchase
+            g_farmlandManager:setLandOwnership(bestLand.id, farmId)
+            if g_currentMission ~= nil and g_currentMission.addMoney ~= nil then
+                g_currentMission:addMoney(-bestPrice, farmId, MoneyType and MoneyType.FIELD_BUY or nil, true)
+            end
+        elseif g_client ~= nil and g_client:getServerConnection() ~= nil then
             g_client:getServerConnection():sendEvent(FarmlandStateEvent.new(bestLand.id, farmId, true))
         end
     end)

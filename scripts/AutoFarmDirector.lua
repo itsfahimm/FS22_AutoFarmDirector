@@ -33,12 +33,15 @@ function AutoFarmDirector:loadMap(name)
         end
     end
 
-    -- Hook action event registration
-    if Player ~= nil and Player.registerActionEvents ~= nil then
-        Player.registerActionEvents = Utils.appendedFunction(Player.registerActionEvents, AutoFarmDirector.registerActionEvents)
-    end
-    if Enterable ~= nil and Enterable.onRegisterActionEvents ~= nil then
-        Enterable.onRegisterActionEvents = Utils.appendedFunction(Enterable.onRegisterActionEvents, AutoFarmDirector.registerActionEvents)
+    -- Hook action event registration once (prevents duplicate toggle firing on savegame reload)
+    if not AutoFarmDirector.inputHooked then
+        if Player ~= nil and Player.registerActionEvents ~= nil then
+            Player.registerActionEvents = Utils.appendedFunction(Player.registerActionEvents, AutoFarmDirector.registerActionEvents)
+        end
+        if Enterable ~= nil and Enterable.onRegisterActionEvents ~= nil then
+            Enterable.onRegisterActionEvents = Utils.appendedFunction(Enterable.onRegisterActionEvents, AutoFarmDirector.registerActionEvents)
+        end
+        AutoFarmDirector.inputHooked = true
     end
 
     -- Hook savegame persistence (Phase 6)
@@ -147,7 +150,7 @@ end
 function AutoFarmDirector:onForceScan()
     AutoFarmDirector.runScan("manual scan")
     if AFDConfig.get("enabled") then
-        AFDAIDispatcher.tick(AFDFieldScanner.lastScan)
+        AFDAIDispatcher.tick(AFDFieldScanner.lastScan, true)
     end
     if g_currentMission ~= nil and g_currentMission.showBlinkingWarning ~= nil then
         local f = AFDFieldScanner.lastScan
@@ -202,7 +205,7 @@ function AutoFarmDirector:update(dt)
         AutoFarmDirector.scanTimer = 0
         AutoFarmDirector.runScan("periodic")
         if AFDConfig.get("enabled") then
-            AFDAIDispatcher.tick(AFDFieldScanner.lastScan)
+            AFDAIDispatcher.tick(AFDFieldScanner.lastScan, true)
         end
     end
 end

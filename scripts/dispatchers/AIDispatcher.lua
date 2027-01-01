@@ -113,7 +113,7 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
     return started, errMsg
 end
 
-function AFDAIDispatcher.tick(fieldScanResult)
+function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
     if not AFDConfig.get("enabled") then
         AFDAIDispatcher.lastActionText = "Paused (OFF)"
         return 0
@@ -133,8 +133,8 @@ function AFDAIDispatcher.tick(fieldScanResult)
     end
     AFDTaskQueue.releaseLocksForInactiveVehicles(activeIds)
 
-    -- Rebuild priority queue for unlocked fields
-    local pending = AFDTaskQueue.rebuild(fieldScanResult)
+    -- Avoid redundant rebuild when runScan already rebuilt the queue this tick
+    local pending = skipRebuild and AFDTaskQueue.tasks or AFDTaskQueue.rebuild(fieldScanResult)
     if #pending == 0 then
         AFDAIDispatcher.lastActionText = "No pending tasks"
         return 0

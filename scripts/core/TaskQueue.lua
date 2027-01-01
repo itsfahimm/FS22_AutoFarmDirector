@@ -88,9 +88,9 @@ function AFDTaskQueue.rebuild(fieldScanResult)
                 taskType = "HARVEST"
             elseif (field.weedState or 0) > 0 and isModuleEnabled("WEED") then
                 taskType = "WEED"
-            elseif field.status == "EMPTY" and isModuleEnabled("CULTIVATE") then
+            elseif field.status == "NEEDS_CULTIVATE" and isModuleEnabled("CULTIVATE") then
                 taskType = "CULTIVATE"
-            elseif field.status == "EMPTY" and isModuleEnabled("SEED") then
+            elseif field.status == "CULTIVATED" and isModuleEnabled("SEED") then
                 taskType = "SEED"
             elseif field.status == "GROWING" and (field.sprayLevel or 0) < 2 and isModuleEnabled("FERTILIZE") then
                 taskType = "FERTILIZE"

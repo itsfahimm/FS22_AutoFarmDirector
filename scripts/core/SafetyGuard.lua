@@ -215,11 +215,25 @@ function AFDSafetyGuard.tick(dt)
                     local vName = v.getName ~= nil and v:getName() or "Vehicle"
                     AutoFarmDirector.log("Yielding for obstacle ahead: " .. vName)
                 end
+                -- Actively hold/brake safely while obstacle is in front cone
+                pcall(function()
+                    if v.setAccelerationPedalInput ~= nil then
+                        v:setAccelerationPedalInput(0)
+                    end
+                    if v.setBrakePedalInput ~= nil then
+                        v:setBrakePedalInput(1)
+                    end
+                end)
                 st.idleMs = 0 -- do NOT count yielding as stuck
                 yieldingCount = yieldingCount + 1
             else
                 if st.yielding then
                     st.yielding = false
+                    pcall(function()
+                        if v.setBrakePedalInput ~= nil then
+                            v:setBrakePedalInput(0)
+                        end
+                    end)
                     local vName = v.getName ~= nil and v:getName() or "Vehicle"
                     AutoFarmDirector.log("Path clear, resuming: " .. vName)
                 end

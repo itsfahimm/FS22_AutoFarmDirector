@@ -36,6 +36,7 @@ Default Shortcuts:
         <sourceFile filename="scripts/navigation/WaypointDriver.lua"/>
         <sourceFile filename="scripts/navigation/RoadNavigator.lua"/>
         <sourceFile filename="scripts/managers/SeasonManager.lua"/>
+        <sourceFile filename="scripts/managers/SeasonalOpsManager.lua"/>
         <sourceFile filename="scripts/managers/SupplyManager.lua"/>
         <sourceFile filename="scripts/managers/BaleManager.lua"/>
         <sourceFile filename="scripts/managers/FarmMonitor.lua"/>

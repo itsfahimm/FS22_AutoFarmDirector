@@ -30,6 +30,9 @@ function AutoFarmDirector:loadMap(name)
     if AFDFarmMonitor ~= nil then
         AFDFarmMonitor.reset()
     end
+    if AFDSeasonalOpsManager ~= nil then
+        AFDSeasonalOpsManager.reset()
+    end
     if AFDBuildingManager ~= nil then
         AFDBuildingManager.reset()
     end
@@ -99,6 +102,9 @@ function AutoFarmDirector:deleteMap()
     end
     if AFDFarmMonitor ~= nil then
         AFDFarmMonitor.reset()
+    end
+    if AFDSeasonalOpsManager ~= nil then
+        AFDSeasonalOpsManager.reset()
     end
     if AFDBuildingManager ~= nil then
         AFDBuildingManager.reset()
@@ -272,6 +278,9 @@ function AutoFarmDirector:update(dt)
     end
     if AFDFarmMonitor ~= nil then
         AFDFarmMonitor.tick(dt)
+    end
+    if AFDSeasonalOpsManager ~= nil then
+        AFDSeasonalOpsManager.tick(dt)
     end
 
     local interval = AFDConfig.get("scanIntervalMs") or 5000

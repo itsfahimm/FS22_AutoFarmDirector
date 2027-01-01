@@ -19,6 +19,7 @@ AFDConfig.DEFAULT_SETTINGS = {
     autoBale            = false,
     seasonalPlanting    = true,
     autoRefill          = true,
+    autoNightLights     = true,
 
     -- Legacy booleans synced for compatibility
     autoSell            = false,
@@ -32,6 +33,7 @@ AFDConfig.DEFAULT_SETTINGS = {
     mode_sellCrops      = "OFF",
     mode_repairVehicles = "ASK",
     mode_moneySuggest   = "ASK",
+    mode_seasonalOps    = "ASK",
 
     -- Tuning
     scanIntervalMs      = 5000,

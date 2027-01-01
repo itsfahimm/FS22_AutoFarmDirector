@@ -26,6 +26,7 @@ Default Shortcuts:
 
     <extraSourceFiles>
         <sourceFile filename="scripts/core/Config.lua"/>
+        <sourceFile filename="scripts/core/StatePersistence.lua"/>
         <sourceFile filename="scripts/core/FieldScanner.lua"/>
         <sourceFile filename="scripts/core/VehicleRegistry.lua"/>
         <sourceFile filename="scripts/core/TaskQueue.lua"/>

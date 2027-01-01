@@ -26,7 +26,11 @@ function AutoFarmDirector:loadMap(name)
     end
 
     if g_currentMission ~= nil and g_currentMission.missionInfo ~= nil then
-        AFDConfig.loadFromSavegame(g_currentMission.missionInfo.savegameDirectory)
+        local dir = g_currentMission.missionInfo.savegameDirectory
+        AFDConfig.loadFromSavegame(dir)
+        if AFDStatePersistence ~= nil then
+            AFDStatePersistence.load(dir)
+        end
     end
 
     -- Hook action event registration
@@ -52,7 +56,10 @@ function AutoFarmDirector.onSaveSavegame()
         local dir = g_currentMission.missionInfo.savegameDirectory
         if dir ~= nil then
             AFDConfig.saveToSavegame(dir)
-            AutoFarmDirector.log("Saved settings to " .. tostring(dir) .. "/autoFarmDirector.xml")
+            if AFDStatePersistence ~= nil then
+                AFDStatePersistence.save(dir)
+            end
+            AutoFarmDirector.log("Saved settings and state to " .. tostring(dir))
         end
     end
 end

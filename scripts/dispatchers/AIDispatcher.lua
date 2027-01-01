@@ -150,7 +150,18 @@ function AFDAIDispatcher.tick(fieldScanResult)
                     local seedNote = ""
                     local canDispatch = true
 
-                    if task.taskType == "SEED" and AFDSeasonManager ~= nil then
+                    -- Layer 1 SafetyGuard validation (header, HP, tank fullness, duplicate lock)
+                    if AFDSafetyGuard ~= nil then
+                        local safeOk, safeErr = AFDSafetyGuard.validateVehicleForTask(vehicle, task)
+                        if not safeOk then
+                            canDispatch = false
+                            if AFDConfig.get("debugLogging") then
+                                AutoFarmDirector.log(string.format("SafetyGuard blocked Field %d (%s): %s", task.fieldId, task.taskType, tostring(safeErr)))
+                            end
+                        end
+                    end
+
+                    if canDispatch and task.taskType == "SEED" and AFDSeasonManager ~= nil then
                         local seedOk, seedInfo = AFDSeasonManager.selectBestSeedForVehicle(vehicle, fieldScanResult.month or 0)
                         if not seedOk then
                             canDispatch = false

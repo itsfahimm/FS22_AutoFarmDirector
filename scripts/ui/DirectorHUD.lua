@@ -60,20 +60,33 @@ function AFDDirectorHUD.draw()
     end
 
     local y4 = y3 - lineH
-    setTextColor(0.95, 0.90, 0.55, 0.95)
-    renderText(x, y4, textSize - 0.001, "Last: " .. tostring(lastAction))
+    if AFDSafetyGuard ~= nil then
+        local sg = AFDSafetyGuard.stats
+        if sg.stuck > 0 then
+            setTextColor(1.0, 0.35, 0.35, 1.0)
+        elseif sg.yielding > 0 then
+            setTextColor(1.0, 0.85, 0.35, 1.0)
+        else
+            setTextColor(0.80, 0.90, 0.95, 0.90)
+        end
+        renderText(x, y4, textSize - 0.001, "Safety: " .. AFDSafetyGuard.getStatusSummary())
+    end
 
     local y5 = y4 - lineH
+    setTextColor(0.95, 0.90, 0.55, 0.95)
+    renderText(x, y5, textSize - 0.001, "Last: " .. tostring(lastAction))
+
+    local y6 = y5 - lineH
     local modules = AFDConfig.getActiveModulesSummary()
     if modules == "" then
         modules = "None"
     end
     setTextColor(0.75, 0.90, 1.0, 0.95)
-    renderText(x, y5, textSize - 0.001, "Modules: " .. modules)
+    renderText(x, y6, textSize - 0.001, "Modules: " .. modules)
 
-    local y6 = y5 - lineH
+    local y7 = y6 - lineH
     setTextColor(0.80, 0.80, 0.80, 0.80)
-    renderText(x, y6, textSize - 0.002, "[Alt+F] ON/OFF  [Alt+M] Settings  [Alt+H] HUD  [Alt+S] Scan")
+    renderText(x, y7, textSize - 0.002, "[Alt+F] ON/OFF  [Alt+M] Settings  [Alt+H] HUD  [Alt+S] Scan")
 
     -- Reset text state
     setTextColor(1, 1, 1, 1)

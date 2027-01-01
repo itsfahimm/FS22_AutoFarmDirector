@@ -15,6 +15,9 @@ function AutoFarmDirector:loadMap(name)
     AutoFarmDirector.log(string.format("Loaded v%s on map '%s'", AutoFarmDirector.version, tostring(name)))
     AFDConfig.reset()
     AFDTaskQueue.clear()
+    if AFDSafetyGuard ~= nil then
+        AFDSafetyGuard.reset()
+    end
 
     if g_currentMission ~= nil and g_currentMission.missionInfo ~= nil then
         AFDConfig.loadFromSavegame(g_currentMission.missionInfo.savegameDirectory)
@@ -51,6 +54,9 @@ end
 function AutoFarmDirector:deleteMap()
     AutoFarmDirector.log("Unloading map")
     AFDTaskQueue.clear()
+    if AFDSafetyGuard ~= nil then
+        AFDSafetyGuard.reset()
+    end
     AFDSettingsPanel.isOpen = false
     AutoFarmDirector.actionEvents = {}
 end
@@ -161,6 +167,10 @@ end
 function AutoFarmDirector:update(dt)
     if g_currentMission == nil or g_currentMission.paused then
         return
+    end
+
+    if AFDSafetyGuard ~= nil and AFDConfig.get("enabled") then
+        AFDSafetyGuard.tick(dt)
     end
 
     if AFDEconomyManager ~= nil then

@@ -88,16 +88,26 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
 
     local farmId = AFDFieldScanner.getPlayerFarmId()
     local ok, started, errMsg = pcall(function()
+        if not g_currentMission.aiSystem.isServer then
+            return false, "must run on server/host"
+        end
+        if g_currentMission.aiSystem.getAILimitedReached ~= nil and g_currentMission.aiSystem:getAILimitedReached() then
+            return false, "AI helper limit reached"
+        end
+
         local job = nil
         if g_currentMission.aiJobTypeManager ~= nil and g_currentMission.aiJobTypeManager.createJob ~= nil then
             job = g_currentMission.aiJobTypeManager:createJob(AIJobType.FIELDWORK)
         elseif AIJobFieldWork ~= nil and AIJobFieldWork.new ~= nil then
-            job = AIJobFieldWork.new(g_server ~= nil)
-        elseif g_currentMission.aiSystem.createJob ~= nil then
-            job = g_currentMission.aiSystem:createJob(AIJobType.FIELDWORK)
+            job = AIJobFieldWork.new(g_currentMission.aiSystem.isServer)
+            job.jobTypeIndex = AIJobType.FIELDWORK
         end
         if job == nil then
             return false, "could not instantiate AIJobFieldWork"
+        end
+
+        if job.getIsAvailableForVehicle ~= nil and not job:getIsAvailableForVehicle(vehicle) then
+            return false, "vehicle cannot start fieldwork"
         end
 
         if job.vehicleParameter ~= nil then
@@ -108,9 +118,21 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
             job.positionAngleParameter:setAngle(0)
         end
 
+        -- Official FS22 contract: validate() then setValues() to populate driveToTask & fieldWorkTask!
         local isValid, invalidReason = job:validate(farmId)
         if not isValid then
             return false, tostring(invalidReason or "validation failed")
+        end
+
+        if job.getIsStartable ~= nil then
+            local canStart, startErr = job:getIsStartable(nil)
+            if not canStart then
+                return false, tostring(startErr or "not startable")
+            end
+        end
+
+        if job.setValues ~= nil then
+            job:setValues()
         end
 
         g_currentMission.aiSystem:startJob(job, farmId)

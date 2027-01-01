@@ -104,12 +104,14 @@ local function isPointInsideField(x, z, fieldFarmlandId)
                 return
             end
         end
-        if FSDensityMapUtil ~= nil and FSDensityMapUtil.getFieldDataAtWorldPosition ~= nil then
-            local data = FSDensityMapUtil.getFieldDataAtWorldPosition(x, 0, z)
-            if data ~= nil and data.groundType ~= nil and FieldGroundType ~= nil then
-                if data.groundType == FieldGroundType.NONE and (data.fruitType == nil or data.fruitType == 0) then
-                    inside = false
-                end
+        if g_currentMission ~= nil and g_currentMission.fieldGroundSystem ~= nil and FieldDensityMap ~= nil and FieldDensityMap.GROUND_TYPE ~= nil then
+            local gType = g_currentMission.fieldGroundSystem:getValueAtWorldPos(FieldDensityMap.GROUND_TYPE, x, z) or 0
+            local fIdx = 0
+            if FSDensityMapUtil ~= nil and FSDensityMapUtil.getFruitTypeIndexAtWorldPos ~= nil then
+                fIdx = FSDensityMapUtil.getFruitTypeIndexAtWorldPos(x, z) or 0
+            end
+            if gType == 0 and fIdx == 0 then
+                inside = false
             end
         end
     end)

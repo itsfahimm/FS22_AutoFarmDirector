@@ -142,13 +142,20 @@ end
 
 local function checkSoilBonusNeeds()
     local limeCount, stoneCount, rollCount = 0, 0, 0
+    if g_currentMission == nil or g_currentMission.fieldGroundSystem == nil or FieldDensityMap == nil then
+        return 0, 0, 0
+    end
+    local fgs = g_currentMission.fieldGroundSystem
     for _, f in ipairs(AFDFieldScanner.lastScan.fields or {}) do
         pcall(function()
-            local data = FSDensityMapUtil.getFieldDataAtWorldPosition(f.posX, 0, f.posZ)
-            if data ~= nil then
-                if (data.limeLevel or 1) == 0 then limeCount = limeCount + 1 end
-                if (data.stoneLevel or 0) > 0 then stoneCount = stoneCount + 1 end
-                if (data.rollerLevel or 0) > 0 then rollCount = rollCount + 1 end
+            if FieldDensityMap.LIME_LEVEL ~= nil and (fgs:getValueAtWorldPos(FieldDensityMap.LIME_LEVEL, f.posX, f.posZ) or 1) == 0 then
+                limeCount = limeCount + 1
+            end
+            if FieldDensityMap.STONE_LEVEL ~= nil and (fgs:getValueAtWorldPos(FieldDensityMap.STONE_LEVEL, f.posX, f.posZ) or 0) > 0 then
+                stoneCount = stoneCount + 1
+            end
+            if FieldDensityMap.ROLLER_LEVEL ~= nil and (fgs:getValueAtWorldPos(FieldDensityMap.ROLLER_LEVEL, f.posX, f.posZ) or 0) > 0 then
+                rollCount = rollCount + 1
             end
         end)
     end

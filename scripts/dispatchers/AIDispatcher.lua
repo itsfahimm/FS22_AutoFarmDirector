@@ -147,19 +147,36 @@ function AFDAIDispatcher.tick(fieldScanResult)
         if not AFDTaskQueue.isFieldLocked(task.fieldId) then
             for _, vehicle in ipairs(g_currentMission.vehicles) do
                 if not usedVehicles[vehicle.id] and isVehicleIdleForDispatch(vehicle, farmId) and vehicleSupportsTask(vehicle, task.taskType) then
-                    local ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
-                    if ok then
-                        AFDTaskQueue.lockField(task.fieldId, vehicle.id, task.taskType)
-                        usedVehicles[vehicle.id] = true
-                        assignedThisTick = assignedThisTick + 1
-                        AFDAIDispatcher.dispatchedCount = AFDAIDispatcher.dispatchedCount + 1
+                    local seedNote = ""
+                    local canDispatch = true
 
-                        local vName = vehicle.getName ~= nil and vehicle:getName() or "Vehicle"
-                        AFDAIDispatcher.lastActionText = string.format("Field %d: %s (%s)", task.fieldId, task.taskType, vName)
-                        AutoFarmDirector.log(string.format("Dispatched %s -> Field %d (%s)", task.taskType, task.fieldId, vName))
-                        break
-                    elseif AFDConfig.get("debugLogging") then
-                        AutoFarmDirector.log(string.format("Skip Field %d (%s): %s", task.fieldId, task.taskType, tostring(err)))
+                    if task.taskType == "SEED" and AFDSeasonManager ~= nil then
+                        local seedOk, seedInfo = AFDSeasonManager.selectBestSeedForVehicle(vehicle, fieldScanResult.month or 0)
+                        if not seedOk then
+                            canDispatch = false
+                            if AFDConfig.get("debugLogging") then
+                                AutoFarmDirector.log(string.format("Defer SEED Field %d: %s", task.fieldId, tostring(seedInfo)))
+                            end
+                        else
+                            seedNote = " [" .. tostring(seedInfo) .. "]"
+                        end
+                    end
+
+                    if canDispatch then
+                        local ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
+                        if ok then
+                            AFDTaskQueue.lockField(task.fieldId, vehicle.id, task.taskType)
+                            usedVehicles[vehicle.id] = true
+                            assignedThisTick = assignedThisTick + 1
+                            AFDAIDispatcher.dispatchedCount = AFDAIDispatcher.dispatchedCount + 1
+
+                            local vName = vehicle.getName ~= nil and vehicle:getName() or "Vehicle"
+                            AFDAIDispatcher.lastActionText = string.format("Field %d: %s%s (%s)", task.fieldId, task.taskType, seedNote, vName)
+                            AutoFarmDirector.log(string.format("Dispatched %s%s -> Field %d (%s)", task.taskType, seedNote, task.fieldId, vName))
+                            break
+                        elseif AFDConfig.get("debugLogging") then
+                            AutoFarmDirector.log(string.format("Skip Field %d (%s): %s", task.fieldId, task.taskType, tostring(err)))
+                        end
                     end
                 end
             end

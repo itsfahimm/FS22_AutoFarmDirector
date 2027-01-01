@@ -42,7 +42,8 @@ function AFDDirectorHUD.draw()
     setTextColor(0.95, 0.95, 0.95, 0.95)
 
     local y1 = y - lineH
-    renderText(x, y1, textSize, string.format("Month: %s | Fields: %d | Queue: %d | Active Jobs: %d", fields.periodName or "N/A", fields.totalOwned or 0, pendingCount, lockedCount))
+    local recCrop = AFDSeasonManager and AFDSeasonManager.getRecommendedCropName(fields.month or 0) or "N/A"
+    renderText(x, y1, textSize, string.format("Month: %s (Crop: %s) | Fields: %d | Q: %d | Active: %d", fields.periodName or "N/A", recCrop, fields.totalOwned or 0, pendingCount, lockedCount))
 
     local y2 = y1 - lineH
     renderText(x, y2, textSize, string.format("Vehicles: %d total (Idle: %d | Busy: %d)", vehicles.total or 0, vehicles.idle or 0, vehicles.active or 0))

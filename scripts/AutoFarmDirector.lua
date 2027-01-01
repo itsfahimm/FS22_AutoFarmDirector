@@ -1,9 +1,9 @@
--- AutoFarmDirector - Main Entry Point (Phase 2)
+-- AutoFarmDirector - Main Entry Point (Phase 3)
 -- Autonomous, modular AI Farm Director for Farming Simulator 22.
 
 AutoFarmDirector = {}
 AutoFarmDirector.name = "FS22_AutoFarmDirector"
-AutoFarmDirector.version = "0.2.0.0"
+AutoFarmDirector.version = "0.3.0.0"
 AutoFarmDirector.scanTimer = 0
 AutoFarmDirector.actionEvents = {}
 

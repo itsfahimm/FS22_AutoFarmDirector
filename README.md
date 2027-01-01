@@ -6,10 +6,20 @@
 
 ![Farming Simulator 22](https://img.shields.io/badge/Game-Farming%20Simulator%2022-4CAF50?style=flat-square)
 ![Version](https://img.shields.io/badge/Version-0.4.0-blue?style=flat-square)
+![Status](https://img.shields.io/badge/Status-Active%20Development-orange?style=flat-square)
 ![Author](https://img.shields.io/badge/Author-XE%20Fahim%20JR-22c55e?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-lightgrey?style=flat-square)
 
 **Auto Farm Director** is an all-in-one, premium farm automation mod for **Farming Simulator 22** by **XE Fahim JR**. Run a huge farm effortlessly without micromanaging every tractor, harvester, and field—while keeping full control with **`ON / OFF`** toggles and **`OFF / ASK / AUTO`** modes for every major system.
+
+> [!WARNING]
+> **Active Development — Regular / Daily Updates**
+>
+> This mod is **still under active development** and is **not a final release yet**. Some features are still being tested and tuned, so you may occasionally run into bugs or unexpected behavior.
+>
+> - **Frequent updates:** Improvements, bug fixes, and new refinements are pushed regularly (daily updates while in active development).
+> - **Check back often:** Make sure you download the latest build to get the newest fixes.
+> - **Tip:** Always back up your savegame before testing an early development build.
 
 ---
 

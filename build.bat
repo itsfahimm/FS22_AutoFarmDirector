@@ -15,7 +15,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "$root = (Resolve-Path '%PROJECT_DIR%').Path.TrimEnd('\'); " ^
   "$zipPath = '%OUT_ZIP%'; " ^
   "$zip = [System.IO.Compression.ZipFile]::Open($zipPath, 'Create'); " ^
-  "$files = @('modDesc.xml'); " ^
+  "$files = @('modDesc.xml', 'icon.dds'); " ^
   "$scriptFiles = Get-ChildItem -Path (Join-Path $root 'scripts') -Recurse -File | ForEach-Object { $_.FullName.Substring($root.Length + 1) }; " ^
   "$all = $files + $scriptFiles; " ^
   "foreach ($rel in $all) { " ^

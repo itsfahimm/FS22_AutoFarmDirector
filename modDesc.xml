@@ -22,6 +22,7 @@ Default Shortcuts:
 - Left Alt + H : Show / Hide Director HUD
 - Left Alt + S : Force immediate farm scan]]></en>
     </description>
+    <iconFilename>icon.dds</iconFilename>
     <multiplayer supported="false"/>
 
     <extraSourceFiles>

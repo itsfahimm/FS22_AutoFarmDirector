@@ -12,15 +12,20 @@ AFDSafetyGuard.STUCK_MIN_MOVE_M  = 0.5    -- Minimum displacement to count as mo
 AFDSafetyGuard.MAX_STUCK_RETRIES = 2
 
 AFDSafetyGuard.vehicleStates = {} -- [vehicleId] = { x, z, idleMs, retries, yielding, stuck }
+AFDSafetyGuard.stepAsideJobs = {} -- [vehicleId] = { vehicle, tx, tz, elapsedMs }
+AFDSafetyGuard.STEP_ASIDE_DIST_M = 9.0
+AFDSafetyGuard.STEP_ASIDE_MAX_MS = 8000
 AFDSafetyGuard.stats = {
     yielding = 0,
     stuck = 0,
     rejected = 0,
+    steppedAside = 0,
 }
 
 function AFDSafetyGuard.reset()
     AFDSafetyGuard.vehicleStates = {}
-    AFDSafetyGuard.stats = { yielding = 0, stuck = 0, rejected = 0 }
+    AFDSafetyGuard.stepAsideJobs = {}
+    AFDSafetyGuard.stats = { yielding = 0, stuck = 0, rejected = 0, steppedAside = 0 }
 end
 
 local function hasAttachedHeader(combine)
@@ -133,11 +138,13 @@ function AFDSafetyGuard.validateVehicleForTask(vehicle, task)
     return true, nil
 end
 
+-- Returns (isBlocked, blockingVehicle)
 local function isVehicleBlockedAhead(vehicle, allVehicles)
     if vehicle.rootNode == nil or getWorldTranslation == nil or localDirectionToWorld == nil then
-        return false
+        return false, nil
     end
     local blocked = false
+    local blocker = nil
     pcall(function()
         local vx, _, vz = getWorldTranslation(vehicle.rootNode)
         local fx, _, fz = localDirectionToWorld(vehicle.rootNode, 0, 0, 1)
@@ -156,13 +163,91 @@ local function isVehicleBlockedAhead(vehicle, allVehicles)
                     -- Only consider objects in front cone (~45 deg)
                     if dot > 0.70 then
                         blocked = true
+                        blocker = other
                         return
                     end
                 end
             end
         end
     end)
-    return blocked
+    return blocked, blocker
+end
+
+-- Request an idle owned vehicle to move aside perpendicular to the active vehicle's path
+local function triggerStepAside(activeVehicle, blocker, farmId)
+    if blocker == nil or blocker.isDeleted then return false end
+    if AFDSafetyGuard.stepAsideJobs[blocker.id] ~= nil then return true end
+
+    local owner = blocker.getOwnerFarmId ~= nil and blocker:getOwnerFarmId() or 0
+    if owner ~= farmId then return false end
+    if blocker.spec_drivable == nil or blocker.spec_motorized == nil then return false end
+    if blocker.getIsEntered ~= nil and blocker:getIsEntered() then return false end
+
+    local isBlockerActive = (blocker.getIsAIActive ~= nil and blocker:getIsAIActive())
+        or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(blocker.id))
+    if isBlockerActive then return false end
+
+    local tx, tz = nil, nil
+    pcall(function()
+        local bx, _, bz = getWorldTranslation(blocker.rootNode)
+        local fx, _, fz = localDirectionToWorld(activeVehicle.rootNode, 0, 0, 1)
+        local fLen = math.sqrt(fx * fx + fz * fz)
+        if fLen < 0.001 then return end
+        fx, fz = fx / fLen, fz / fLen
+        -- Right-hand perpendicular vector: (fz, -fx)
+        tx = bx + fz * AFDSafetyGuard.STEP_ASIDE_DIST_M
+        tz = bz - fx * AFDSafetyGuard.STEP_ASIDE_DIST_M
+    end)
+
+    if tx == nil or tz == nil then return false end
+
+    AFDSafetyGuard.stepAsideJobs[blocker.id] = {
+        vehicle = blocker,
+        tx = tx,
+        tz = tz,
+        elapsedMs = 0,
+    }
+    AFDSafetyGuard.stats.steppedAside = AFDSafetyGuard.stats.steppedAside + 1
+    local bName = blocker.getName ~= nil and blocker:getName() or "Idle Vehicle"
+    AutoFarmDirector.log("Auto Step-Aside triggered for parked vehicle: " .. bName)
+    return true
+end
+
+local function updateStepAsideJobs(dt)
+    local done = {}
+    for vId, job in pairs(AFDSafetyGuard.stepAsideJobs) do
+        local v = job.vehicle
+        if v == nil or v.isDeleted or (v.getIsEntered ~= nil and v:getIsEntered()) then
+            table.insert(done, vId)
+        else
+            job.elapsedMs = job.elapsedMs + (dt or 0)
+            local arrived = false
+            pcall(function()
+                local vx, _, vz = getWorldTranslation(v.rootNode)
+                local dx, dz = job.tx - vx, job.tz - vz
+                local dist = math.sqrt(dx * dx + dz * dz)
+                if dist <= 2.5 then
+                    arrived = true
+                elseif worldToLocal ~= nil and AIVehicleUtil ~= nil and AIVehicleUtil.driveInDirection ~= nil then
+                    local lx, _, lz = worldToLocal(v.rootNode, job.tx, 0, job.tz)
+                    local lLen = math.sqrt(lx * lx + lz * lz)
+                    if lLen > 0.01 then
+                        AIVehicleUtil.driveInDirection(v, dt, 30, 1, 0.5, 6, true, (lz >= -0.2), lx / lLen, lz / lLen, 6, 1.0)
+                    end
+                end
+            end)
+            if arrived or job.elapsedMs >= AFDSafetyGuard.STEP_ASIDE_MAX_MS then
+                pcall(function()
+                    if v.setAccelerationPedalInput ~= nil then v:setAccelerationPedalInput(0) end
+                    if v.setBrakePedalInput ~= nil then v:setBrakePedalInput(1) end
+                end)
+                table.insert(done, vId)
+            end
+        end
+    end
+    for _, vId in ipairs(done) do
+        AFDSafetyGuard.stepAsideJobs[vId] = nil
+    end
 end
 
 -- Periodic safety tick: handles player-override unlock, yield-to-resume, and stuck detection
@@ -193,7 +278,10 @@ function AFDSafetyGuard.tick(dt)
         end
     end
 
-    -- 2. Monitor active AI vehicles for collision yield & stuck state
+    -- 2. Drive any idle vehicles currently stepping aside
+    updateStepAsideJobs(dt)
+
+    -- 3. Monitor active AI vehicles for collision yield & stuck state
     for _, v in ipairs(allVehicles) do
         local owner = v.getOwnerFarmId ~= nil and v:getOwnerFarmId() or 0
         local isAI = (v.getIsAIActive ~= nil and v:getIsAIActive()) or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id))
@@ -209,13 +297,15 @@ function AFDSafetyGuard.tick(dt)
                 AFDSafetyGuard.vehicleStates[v.id] = st
             end
 
-            local blocked = isVehicleBlockedAhead(v, allVehicles)
+            local blocked, blocker = isVehicleBlockedAhead(v, allVehicles)
             if blocked then
                 if not st.yielding then
                     st.yielding = true
                     local vName = v.getName ~= nil and v:getName() or "Vehicle"
                     AutoFarmDirector.log("Yielding for obstacle ahead: " .. vName)
                 end
+                -- If the blocking vehicle is one of our idle parked vehicles, move it aside automatically!
+                triggerStepAside(v, blocker, farmId)
                 -- Actively hold/brake safely while obstacle is in front cone
                 pcall(function()
                     if v.setAccelerationPedalInput ~= nil then
@@ -287,5 +377,5 @@ end
 
 function AFDSafetyGuard.getStatusSummary()
     local s = AFDSafetyGuard.stats
-    return string.format("Yield: %d | Stuck: %d | Guarded: %d", s.yielding, s.stuck, s.rejected)
+    return string.format("Yield: %d | Stuck: %d | Aside: %d | Guard: %d", s.yielding, s.stuck, s.steppedAside, s.rejected)
 end

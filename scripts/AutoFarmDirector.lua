@@ -1,9 +1,9 @@
--- AutoFarmDirector - Main Entry Point (Phase 3)
+-- AutoFarmDirector - Main Entry Point (Phase 4)
 -- Autonomous, modular AI Farm Director for Farming Simulator 22.
 
 AutoFarmDirector = {}
 AutoFarmDirector.name = "FS22_AutoFarmDirector"
-AutoFarmDirector.version = "0.3.0.0"
+AutoFarmDirector.version = "0.4.0.0"
 AutoFarmDirector.scanTimer = 0
 AutoFarmDirector.actionEvents = {}
 
@@ -123,6 +123,9 @@ function AutoFarmDirector.runScan(reason)
     local fScan = AFDFieldScanner.scan()
     local vScan = AFDVehicleRegistry.scan()
     local pending = AFDTaskQueue.rebuild(fScan)
+    if AFDSupplyManager ~= nil then
+        AFDSupplyManager.tick()
+    end
 
     if AFDConfig.get("debugLogging") then
         AutoFarmDirector.log(string.format(

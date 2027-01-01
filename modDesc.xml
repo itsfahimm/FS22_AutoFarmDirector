@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8" standalone="no" ?>
 <modDesc descVersion="80">
     <author>itsfahimm</author>
-    <version>0.3.0.0</version>
+    <version>0.4.0.0</version>
     <title>
         <en>Auto Farm Director</en>
     </title>
@@ -30,6 +30,7 @@ Default Shortcuts:
         <sourceFile filename="scripts/core/VehicleRegistry.lua"/>
         <sourceFile filename="scripts/core/TaskQueue.lua"/>
         <sourceFile filename="scripts/managers/SeasonManager.lua"/>
+        <sourceFile filename="scripts/managers/SupplyManager.lua"/>
         <sourceFile filename="scripts/dispatchers/AIDispatcher.lua"/>
         <sourceFile filename="scripts/ui/DirectorHUD.lua"/>
         <sourceFile filename="scripts/ui/SettingsPanel.lua"/>

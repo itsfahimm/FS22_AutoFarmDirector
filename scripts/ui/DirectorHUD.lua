@@ -49,20 +49,31 @@ function AFDDirectorHUD.draw()
     renderText(x, y2, textSize, string.format("Vehicles: %d total (Idle: %d | Busy: %d)", vehicles.total or 0, vehicles.idle or 0, vehicles.active or 0))
 
     local y3 = y2 - lineH
-    setTextColor(0.95, 0.90, 0.55, 0.95)
-    renderText(x, y3, textSize - 0.001, "Last: " .. tostring(lastAction))
+    if AFDSupplyManager ~= nil then
+        local fullCount = #AFDSupplyManager.lastCheck.fullHarvesters
+        if fullCount > 0 then
+            setTextColor(1.0, 0.55, 0.25, 1.0)
+        else
+            setTextColor(0.85, 0.95, 0.85, 0.95)
+        end
+        renderText(x, y3, textSize - 0.001, AFDSupplyManager.getStatusSummary())
+    end
 
     local y4 = y3 - lineH
+    setTextColor(0.95, 0.90, 0.55, 0.95)
+    renderText(x, y4, textSize - 0.001, "Last: " .. tostring(lastAction))
+
+    local y5 = y4 - lineH
     local modules = AFDConfig.getActiveModulesSummary()
     if modules == "" then
         modules = "None"
     end
     setTextColor(0.75, 0.90, 1.0, 0.95)
-    renderText(x, y4, textSize - 0.001, "Modules: " .. modules)
+    renderText(x, y5, textSize - 0.001, "Modules: " .. modules)
 
-    local y5 = y4 - lineH
+    local y6 = y5 - lineH
     setTextColor(0.80, 0.80, 0.80, 0.80)
-    renderText(x, y5, textSize - 0.002, "[Alt+F] ON/OFF  [Alt+M] Settings  [Alt+H] HUD  [Alt+S] Scan")
+    renderText(x, y6, textSize - 0.002, "[Alt+F] ON/OFF  [Alt+M] Settings  [Alt+H] HUD  [Alt+S] Scan")
 
     -- Reset text state
     setTextColor(1, 1, 1, 1)

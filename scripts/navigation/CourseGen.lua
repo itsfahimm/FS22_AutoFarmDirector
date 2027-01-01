@@ -61,16 +61,17 @@ local function getFieldBounds(fieldInfo)
                     local num = getNumOfChildren(f.fieldDimensions)
                     for i = 0, num - 1 do
                         local dim = getChildAt(f.fieldDimensions, i)
-                        local startNode = getChildAt(dim, 0)
-                        local widthNode = getChildAt(dim, 1)
-                        local heightNode = getChildAt(dim, 2)
-                        for _, n in ipairs({ startNode, widthNode, heightNode }) do
-                            if n ~= nil and n ~= 0 then
-                                local x, _, z = getWorldTranslation(n)
-                                minX = (minX == nil) and x or math.min(minX, x)
-                                maxX = (maxX == nil) and x or math.max(maxX, x)
-                                minZ = (minZ == nil) and z or math.min(minZ, z)
-                                maxZ = (maxZ == nil) and z or math.max(maxZ, z)
+                        if dim ~= nil and dim ~= 0 then
+                            local subCount = getNumOfChildren(dim)
+                            for c = 0, math.min(subCount - 1, 2) do
+                                local n = getChildAt(dim, c)
+                                if n ~= nil and n ~= 0 then
+                                    local x, _, z = getWorldTranslation(n)
+                                    minX = (minX == nil) and x or math.min(minX, x)
+                                    maxX = (maxX == nil) and x or math.max(maxX, x)
+                                    minZ = (minZ == nil) and z or math.min(minZ, z)
+                                    maxZ = (maxZ == nil) and z or math.max(maxZ, z)
+                                end
                             end
                         end
                     end

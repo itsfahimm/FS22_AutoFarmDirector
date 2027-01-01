@@ -4,6 +4,11 @@
 AFDAIDispatcher = {}
 AFDAIDispatcher.dispatchedCount = 0
 AFDAIDispatcher.lastActionText = "Waiting"
+-- Track fast-failing (fieldId -> cooldownUntil) so "target unreachable" never loops endlessly
+AFDAIDispatcher.dispatchTimes = {}   -- [fieldId] = g_time when dispatched
+AFDAIDispatcher.fieldCooldowns = {}  -- [fieldId] = g_time until eligible again
+AFDAIDispatcher.FAST_FAIL_MS = 15000
+AFDAIDispatcher.FAIL_COOLDOWN_MS = 90000
 
 -- Max simultaneous dispatched jobs to avoid jamming narrow farm roads
 AFDAIDispatcher.MAX_ACTIVE_JOBS = 4
@@ -126,14 +131,14 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
             job.vehicleParameter:setVehicle(vehicle)
         end
 
-        -- Pick a clean field-edge start point and heading aligned with the field's longest axis
+        -- Target safe inner field center with heading aligned to longest field edge
+        -- (avoids outer corners next to fences/trees/rivers that cause "target is unreachable!")
         local startX, startZ, startAngle = task.posX, task.posZ, 0
         if AFDCourseGen ~= nil then
             local course = AFDCourseGen.getOrCreateCourse(task, vehicle)
             if course ~= nil and course.waypoints ~= nil and #course.waypoints >= 2 then
                 local wp1 = course.waypoints[1]
                 local wp2 = course.waypoints[2]
-                startX, startZ = wp1.x, wp1.z
                 local dx, dz = wp2.x - wp1.x, wp2.z - wp1.z
                 if (dx * dx + dz * dz) > 0.01 and MathUtil ~= nil and MathUtil.getYRotationFromDirection ~= nil then
                     startAngle = MathUtil.getYRotationFromDirection(dx, dz)
@@ -195,6 +200,20 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
             end
         end
     end
+    -- Detect fast-failing jobs (e.g., "target is unreachable") and put that field on a 90s cooldown
+    local now = g_time or 0
+    if AFDTaskQueue ~= nil and AFDTaskQueue.locks ~= nil then
+        for fieldId, lock in pairs(AFDTaskQueue.locks) do
+            if not activeIds[lock.vehicleId] then
+                local startedAt = AFDAIDispatcher.dispatchTimes[fieldId]
+                if startedAt ~= nil and (now - startedAt) < AFDAIDispatcher.FAST_FAIL_MS then
+                    AFDAIDispatcher.fieldCooldowns[fieldId] = now + AFDAIDispatcher.FAIL_COOLDOWN_MS
+                    AutoFarmDirector.log(string.format("Field %d stopped quickly — cooldown 90s (prevents unreachable loop)", fieldId))
+                end
+                AFDAIDispatcher.dispatchTimes[fieldId] = nil
+            end
+        end
+    end
     AFDTaskQueue.releaseLocksForInactiveVehicles(activeIds)
 
     -- Avoid redundant rebuild when runScan already rebuilt the queue this tick
@@ -217,7 +236,8 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
         if AFDTaskQueue.getActiveLockCount() >= AFDAIDispatcher.MAX_ACTIVE_JOBS then
             break
         end
-        if not AFDTaskQueue.isFieldLocked(task.fieldId) then
+        local onCooldown = (AFDAIDispatcher.fieldCooldowns[task.fieldId] or 0) > now
+        if not AFDTaskQueue.isFieldLocked(task.fieldId) and not onCooldown then
             for _, vehicle in ipairs(g_currentMission.vehicles) do
                 if not usedVehicles[vehicle.id] and isVehicleIdleForDispatch(vehicle, farmId) and vehicleSupportsTask(vehicle, task.taskType) then
                     local seedNote = ""
@@ -257,6 +277,7 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
 
                         if ok then
                             AFDTaskQueue.lockField(task.fieldId, vehicle.id, task.taskType)
+                            AFDAIDispatcher.dispatchTimes[task.fieldId] = now
                             usedVehicles[vehicle.id] = true
                             assignedThisTick = assignedThisTick + 1
                             AFDAIDispatcher.dispatchedCount = AFDAIDispatcher.dispatchedCount + 1

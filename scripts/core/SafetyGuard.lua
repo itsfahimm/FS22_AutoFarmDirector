@@ -372,7 +372,10 @@ function AFDSafetyGuard.tick(dt)
                                     3000
                                 )
                             end
-                            -- Release any field lock so it does not stay deadlocked
+                            -- Release any field lock AND stop WaypointDriver so it doesn't stay stuck/re-locked
+                            if AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id) then
+                                AFDWaypointDriver.stopCourse(v.id, "stuck max retries")
+                            end
                             if AFDTaskQueue ~= nil and AFDTaskQueue.locks ~= nil then
                                 for fieldId, lock in pairs(AFDTaskQueue.locks) do
                                     if lock.vehicleId == v.id then
@@ -380,6 +383,8 @@ function AFDSafetyGuard.tick(dt)
                                     end
                                 end
                             end
+                            st.retries = 0
+                            st.stuck = false
                         end
                     end
                 end

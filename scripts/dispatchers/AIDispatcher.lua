@@ -72,6 +72,9 @@ local function isVehicleIdleForDispatch(vehicle, farmId)
     if vehicle.getIsEntered ~= nil and vehicle:getIsEntered() then
         return false
     end
+    if AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(vehicle.id) then
+        return false
+    end
     return true
 end
 
@@ -159,9 +162,6 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
                         local safeOk, safeErr = AFDSafetyGuard.validateVehicleForTask(vehicle, task)
                         if not safeOk then
                             canDispatch = false
-                            if AFDConfig.get("debugLogging") then
-                                AutoFarmDirector.log(string.format("SafetyGuard blocked Field %d (%s): %s", task.fieldId, task.taskType, tostring(safeErr)))
-                            end
                         end
                     end
 

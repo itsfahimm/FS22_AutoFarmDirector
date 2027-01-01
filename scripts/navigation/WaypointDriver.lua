@@ -80,6 +80,19 @@ function AFDWaypointDriver.startCourse(vehicle, course, task)
         return false, "invalid course or vehicle"
     end
 
+    -- Ensure engine is started so AIVehicleUtil.driveInDirection actually moves the vehicle
+    pcall(function()
+        if vehicle.getIsMotorStarted ~= nil and not vehicle:getIsMotorStarted() and vehicle.startMotor ~= nil then
+            vehicle:startMotor()
+        end
+        if vehicle.setBrakePedalInput ~= nil then
+            vehicle:setBrakePedalInput(0)
+        end
+        if vehicle.raiseAIEvent ~= nil then
+            vehicle:raiseAIEvent("onAIFieldWorkerStart", "onAIImplementStart")
+        end
+    end)
+
     AFDWaypointDriver.active[vehicle.id] = {
         vehicle = vehicle,
         course = course,

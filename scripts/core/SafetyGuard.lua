@@ -158,6 +158,29 @@ local function isVehicleFlipped(vehicle)
     return flipped
 end
 
+-- Collect vehicle and all implements/trailers coupled in the same train
+local function getCoupledRoot(vehicle)
+    if vehicle == nil then return nil end
+    if vehicle.getRootVehicle ~= nil then
+        local ok, root = pcall(function() return vehicle:getRootVehicle() end)
+        if ok and root ~= nil then
+            return root
+        end
+    end
+    return vehicle
+end
+
+local function isSameVehicleTrain(a, b)
+    if a == nil or b == nil then return false end
+    if a == b then return true end
+    local rootA = getCoupledRoot(a)
+    local rootB = getCoupledRoot(b)
+    if rootA ~= nil and rootB ~= nil and rootA == rootB then
+        return true
+    end
+    return false
+end
+
 -- Returns (isBlocked, blockingVehicle)
 local function isVehicleBlockedAhead(vehicle, allVehicles)
     if vehicle.rootNode == nil or getWorldTranslation == nil or localDirectionToWorld == nil then
@@ -173,17 +196,18 @@ local function isVehicleBlockedAhead(vehicle, allVehicles)
         fx, fz = fx / fLen, fz / fLen
 
         for _, other in ipairs(allVehicles) do
-            if other ~= vehicle and not other.isDeleted and other.rootNode ~= nil then
+            -- CRITICAL: Ignore self AND all implements/headers/trailers attached to the same tractor/harvester!
+            if not isSameVehicleTrain(vehicle, other) and not other.isDeleted and other.rootNode ~= nil then
                 local ox, _, oz = getWorldTranslation(other.rootNode)
                 local dx, dz = ox - vx, oz - vz
                 local distSq = dx * dx + dz * dz
-                if distSq > 1.0 and distSq < (AFDSafetyGuard.YIELD_DISTANCE_M * AFDSafetyGuard.YIELD_DISTANCE_M) then
+                if distSq > 1.5 and distSq < (AFDSafetyGuard.YIELD_DISTANCE_M * AFDSafetyGuard.YIELD_DISTANCE_M) then
                     local dist = math.sqrt(distSq)
                     local dot = (dx / dist) * fx + (dz / dist) * fz
-                    -- Wider cone (~63 deg) so wide seeders/headers never clip parked vehicles
+                    -- Only trigger on vehicles actually in the front cone (~63 deg)
                     if dot > 0.45 then
                         blocked = true
-                        blocker = other
+                        blocker = getCoupledRoot(other) or other
                         return
                     end
                 end
@@ -215,7 +239,7 @@ local function findClearStepAsideTarget(activeVehicle, blocker, allVehicles)
         for _, cand in ipairs(candidates) do
             local minDist = math.huge
             for _, other in ipairs(allVehicles or {}) do
-                if other ~= blocker and not other.isDeleted and other.rootNode ~= nil then
+                if not isSameVehicleTrain(blocker, other) and not other.isDeleted and other.rootNode ~= nil then
                     local ox, _, oz = getWorldTranslation(other.rootNode)
                     local dist = math.sqrt((ox - cand.x) ^ 2 + (oz - cand.z) ^ 2)
                     if dist < minDist then
@@ -339,11 +363,12 @@ function AFDSafetyGuard.tick(dt)
     -- 2. Drive any idle vehicles currently stepping aside
     updateStepAsideJobs(dt)
 
-    -- 3. Monitor active AI vehicles for collision yield & stuck state
+    -- 3. Monitor ONLY drivable motorized root vehicles (never attached headers/cultivators/trailers!)
     for _, v in ipairs(allVehicles) do
         local owner = v.getOwnerFarmId ~= nil and v:getOwnerFarmId() or 0
+        local isRootDrivable = (v.spec_drivable ~= nil and v.spec_motorized ~= nil)
         local isAI = (v.getIsAIActive ~= nil and v:getIsAIActive()) or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id))
-        if owner == farmId and not v.isDeleted and isAI then
+        if owner == farmId and not v.isDeleted and isRootDrivable and isAI then
             local st = AFDSafetyGuard.vehicleStates[v.id]
             local x, z = 0, 0
             pcall(function()
@@ -397,15 +422,17 @@ function AFDSafetyGuard.tick(dt)
                 end
                 -- If the blocking vehicle is one of our idle parked vehicles, move it aside automatically!
                 triggerStepAside(v, blocker, farmId, allVehicles)
-                -- Actively hold/brake safely while obstacle is in front cone
-                pcall(function()
-                    if v.setAccelerationPedalInput ~= nil then
-                        v:setAccelerationPedalInput(0)
-                    end
-                    if v.setBrakePedalInput ~= nil then
-                        v:setBrakePedalInput(1)
-                    end
-                end)
+                -- Only force-brake our custom WaypointDriver (let native AI steer itself smoothly around obstacles)
+                if AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id) then
+                    pcall(function()
+                        if v.setAccelerationPedalInput ~= nil then
+                            v:setAccelerationPedalInput(0)
+                        end
+                        if v.setBrakePedalInput ~= nil then
+                            v:setBrakePedalInput(1)
+                        end
+                    end)
+                end
                 st.idleMs = 0 -- do NOT count yielding as stuck
                 yieldingCount = yieldingCount + 1
             else

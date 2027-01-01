@@ -12,11 +12,11 @@ AFDSafetyGuard.STUCK_MIN_MOVE_M  = 0.5    -- Minimum displacement to count as mo
 AFDSafetyGuard.MAX_STUCK_RETRIES = 2
 
 AFDSafetyGuard.vehicleStates = {} -- [vehicleId] = { x, z, idleMs, retries, yielding, stuck, recoveryMs, recoveryDir, cooldownUntil }
-AFDSafetyGuard.stepAsideJobs = {} -- [vehicleId] = { vehicle, tx, tz, elapsedMs }
+AFDSafetyGuard.stepAsideCooldowns = {} -- [vehicleId] = g_time until next step-aside attempt
 AFDSafetyGuard.RETRY_COOLDOWN_MS = 60000 -- wait 60s before re-dispatching a repeatedly stuck vehicle
 AFDSafetyGuard.RECOVERY_DURATION_MS = 3500
-AFDSafetyGuard.STEP_ASIDE_DIST_M = 9.0
-AFDSafetyGuard.STEP_ASIDE_MAX_MS = 8000
+AFDSafetyGuard.STEP_ASIDE_DIST_M = 25.0  -- Clear distance long enough for tractor + trailer combos
+AFDSafetyGuard.STEP_ASIDE_COOLDOWN_MS = 20000 -- prevent Aside spam loop on same vehicle
 AFDSafetyGuard.stats = {
     yielding = 0,
     stuck = 0,
@@ -26,7 +26,7 @@ AFDSafetyGuard.stats = {
 
 function AFDSafetyGuard.reset()
     AFDSafetyGuard.vehicleStates = {}
-    AFDSafetyGuard.stepAsideJobs = {}
+    AFDSafetyGuard.stepAsideCooldowns = {}
     AFDSafetyGuard.stats = { yielding = 0, stuck = 0, rejected = 0, steppedAside = 0 }
 end
 
@@ -256,10 +256,14 @@ local function findClearStepAsideTarget(activeVehicle, blocker, allVehicles)
     return tx, tz
 end
 
--- Request an idle owned vehicle to start its engine and move into the clearest open direction
+-- Request an idle owned vehicle to physically drive clear using FS22's real AIJobGoTo pathfinder
 local function triggerStepAside(activeVehicle, blocker, farmId, allVehicles)
     if blocker == nil or blocker.isDeleted then return false end
-    if AFDSafetyGuard.stepAsideJobs[blocker.id] ~= nil then return true end
+
+    local now = g_time or 0
+    if (AFDSafetyGuard.stepAsideCooldowns[blocker.id] or 0) > now then
+        return false
+    end
 
     local owner = blocker.getOwnerFarmId ~= nil and blocker:getOwnerFarmId() or 0
     if owner ~= farmId then return false end
@@ -270,66 +274,60 @@ local function triggerStepAside(activeVehicle, blocker, farmId, allVehicles)
         or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(blocker.id))
     if isBlockerActive then return false end
 
+    if g_currentMission == nil or g_currentMission.aiSystem == nil or not g_currentMission.aiSystem.isServer then
+        return false
+    end
+    if g_currentMission.aiSystem.getAILimitedReached ~= nil and g_currentMission.aiSystem:getAILimitedReached() then
+        return false
+    end
+    if g_currentMission.aiJobTypeManager == nil or AIJobType == nil or AIJobType.GOTO == nil then
+        return false
+    end
+
     local tx, tz = findClearStepAsideTarget(activeVehicle, blocker, allVehicles)
     if tx == nil or tz == nil then return false end
 
-    -- Start the idle vehicle's engine and release brake so it actually drives away
-    pcall(function()
-        if blocker.getIsMotorStarted ~= nil and not blocker:getIsMotorStarted() and blocker.startMotor ~= nil then
-            blocker:startMotor()
+    -- Always set cooldown first so a single parked tractor never spams Aside: 54!
+    AFDSafetyGuard.stepAsideCooldowns[blocker.id] = now + AFDSafetyGuard.STEP_ASIDE_COOLDOWN_MS
+
+    local ok, started = pcall(function()
+        local job = g_currentMission.aiJobTypeManager:createJob(AIJobType.GOTO)
+        if job == nil then return false end
+        if job.getIsAvailableForVehicle ~= nil and not job:getIsAvailableForVehicle(blocker) then
+            return false
         end
-        if blocker.setBrakePedalInput ~= nil then
-            blocker:setBrakePedalInput(0)
+
+        local bx, _, bz = getWorldTranslation(blocker.rootNode)
+        local dx, dz = tx - bx, tz - bz
+        local angle = 0
+        if (dx * dx + dz * dz) > 0.01 and MathUtil ~= nil and MathUtil.getYRotationFromDirection ~= nil then
+            angle = MathUtil.getYRotationFromDirection(dx, dz)
         end
+
+        job.vehicleParameter:setVehicle(blocker)
+        job.positionAngleParameter:setPosition(tx, tz)
+        job.positionAngleParameter:setAngle(angle)
+
+        local isValid = job:validate(farmId)
+        if not isValid then return false end
+        if job.getIsStartable ~= nil and not job:getIsStartable(nil) then return false end
+
+        job:setValues()
+        g_currentMission.aiSystem:startJob(job, farmId)
+        return true
     end)
 
-    AFDSafetyGuard.stepAsideJobs[blocker.id] = {
-        vehicle = blocker,
-        tx = tx,
-        tz = tz,
-        elapsedMs = 0,
-    }
-    AFDSafetyGuard.stats.steppedAside = AFDSafetyGuard.stats.steppedAside + 1
-    local bName = blocker.getName ~= nil and blocker:getName() or "Idle Vehicle"
-    AutoFarmDirector.log("Auto Step-Aside started (clear direction): " .. bName)
-    return true
+    if ok and started then
+        AFDSafetyGuard.stats.steppedAside = AFDSafetyGuard.stats.steppedAside + 1
+        local bName = blocker.getName ~= nil and blocker:getName() or "Idle Vehicle"
+        AutoFarmDirector.log("Auto Step-Aside (AIJobGoTo) dispatched for: " .. bName)
+        return true
+    end
+    return false
 end
 
 local function updateStepAsideJobs(dt)
-    local done = {}
-    for vId, job in pairs(AFDSafetyGuard.stepAsideJobs) do
-        local v = job.vehicle
-        if v == nil or v.isDeleted or (v.getIsEntered ~= nil and v:getIsEntered()) then
-            table.insert(done, vId)
-        else
-            job.elapsedMs = job.elapsedMs + (dt or 0)
-            local arrived = false
-            pcall(function()
-                local vx, _, vz = getWorldTranslation(v.rootNode)
-                local dx, dz = job.tx - vx, job.tz - vz
-                local dist = math.sqrt(dx * dx + dz * dz)
-                if dist <= 2.5 then
-                    arrived = true
-                elseif worldToLocal ~= nil and AIVehicleUtil ~= nil and AIVehicleUtil.driveInDirection ~= nil then
-                    local lx, _, lz = worldToLocal(v.rootNode, job.tx, 0, job.tz)
-                    local lLen = math.sqrt(lx * lx + lz * lz)
-                    if lLen > 0.01 then
-                        AIVehicleUtil.driveInDirection(v, dt, 30, 1, 0.5, 6, true, (lz >= -0.2), lx / lLen, lz / lLen, 6, 1.0)
-                    end
-                end
-            end)
-            if arrived or job.elapsedMs >= AFDSafetyGuard.STEP_ASIDE_MAX_MS then
-                pcall(function()
-                    if v.setAccelerationPedalInput ~= nil then v:setAccelerationPedalInput(0) end
-                    if v.setBrakePedalInput ~= nil then v:setBrakePedalInput(1) end
-                end)
-                table.insert(done, vId)
-            end
-        end
-    end
-    for _, vId in ipairs(done) do
-        AFDSafetyGuard.stepAsideJobs[vId] = nil
-    end
+    -- Native AIJobGoTo drives itself through FS22's physics & pathfinder; nothing to tick here!
 end
 
 -- Periodic safety tick: handles player-override unlock, yield-to-resume, and stuck detection

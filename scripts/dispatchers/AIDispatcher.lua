@@ -5,6 +5,9 @@ AFDAIDispatcher = {}
 AFDAIDispatcher.dispatchedCount = 0
 AFDAIDispatcher.lastActionText = "Waiting"
 
+-- Max simultaneous dispatched jobs to avoid jamming narrow farm roads
+AFDAIDispatcher.MAX_ACTIVE_JOBS = 4
+
 -- Check whether a vehicle (or any attached implement on it) can handle the given taskType
 local function vehicleSupportsTask(vehicle, taskType)
     if vehicle == nil or vehicle.isDeleted then
@@ -12,7 +15,16 @@ local function vehicleSupportsTask(vehicle, taskType)
     end
 
     if taskType == "HARVEST" then
-        return vehicle.spec_combine ~= nil
+        if vehicle.spec_combine == nil then
+            return false
+        end
+        -- Exclude specialty / forage harvesters from regular grain harvest tasks
+        local tName = string.lower(tostring(vehicle.typeName or ""))
+        if string.find(tName, "forage") or string.find(tName, "beet") or string.find(tName, "potato")
+            or string.find(tName, "grape") or string.find(tName, "olive") or string.find(tName, "cotton") then
+            return false
+        end
+        return true
     end
 
     -- For tractor fieldwork, check attached implements recursively
@@ -113,9 +125,25 @@ function AFDAIDispatcher.startFieldworkJob(vehicle, task)
         if job.vehicleParameter ~= nil then
             job.vehicleParameter:setVehicle(vehicle)
         end
+
+        -- Pick a clean field-edge start point and heading aligned with the field's longest axis
+        local startX, startZ, startAngle = task.posX, task.posZ, 0
+        if AFDCourseGen ~= nil then
+            local course = AFDCourseGen.getOrCreateCourse(task, vehicle)
+            if course ~= nil and course.waypoints ~= nil and #course.waypoints >= 2 then
+                local wp1 = course.waypoints[1]
+                local wp2 = course.waypoints[2]
+                startX, startZ = wp1.x, wp1.z
+                local dx, dz = wp2.x - wp1.x, wp2.z - wp1.z
+                if (dx * dx + dz * dz) > 0.01 and MathUtil ~= nil and MathUtil.getYRotationFromDirection ~= nil then
+                    startAngle = MathUtil.getYRotationFromDirection(dx, dz)
+                end
+            end
+        end
+
         if job.positionAngleParameter ~= nil then
-            job.positionAngleParameter:setPosition(task.posX, task.posZ)
-            job.positionAngleParameter:setAngle(0)
+            job.positionAngleParameter:setPosition(startX, startZ)
+            job.positionAngleParameter:setAngle(startAngle)
         end
 
         -- Official FS22 contract: validate() then setValues() to populate driveToTask & fieldWorkTask!
@@ -179,7 +207,16 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
     local assignedThisTick = 0
     local usedVehicles = {}
 
+    -- Respect concurrent job cap so narrow farm roads never jam up
+    if AFDTaskQueue.getActiveLockCount() >= AFDAIDispatcher.MAX_ACTIVE_JOBS then
+        AFDAIDispatcher.lastActionText = string.format("Running %d/%d max jobs", AFDTaskQueue.getActiveLockCount(), AFDAIDispatcher.MAX_ACTIVE_JOBS)
+        return 0
+    end
+
     for _, task in ipairs(pending) do
+        if AFDTaskQueue.getActiveLockCount() >= AFDAIDispatcher.MAX_ACTIVE_JOBS then
+            break
+        end
         if not AFDTaskQueue.isFieldLocked(task.fieldId) then
             for _, vehicle in ipairs(g_currentMission.vehicles) do
                 if not usedVehicles[vehicle.id] and isVehicleIdleForDispatch(vehicle, farmId) and vehicleSupportsTask(vehicle, task.taskType) then

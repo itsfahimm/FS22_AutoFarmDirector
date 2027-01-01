@@ -78,8 +78,8 @@ function AFDSettingsPanel.mouseEvent(posX, posY, isDown, isUp, button)
         return
     end
 
-    local x = 0.015
-    local yTop = 0.50
+    local x = 0.315
+    local yTop = 0.56
     local lineH = 0.0205
     local panelW = 0.275
 
@@ -101,8 +101,8 @@ function AFDSettingsPanel.draw()
         return
     end
 
-    local x = 0.015
-    local yTop = 0.50
+    local x = 0.315
+    local yTop = 0.56
     local lineH = 0.0205
     local textSize = 0.0125
     local panelW = 0.275

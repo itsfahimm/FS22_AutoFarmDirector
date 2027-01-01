@@ -22,7 +22,7 @@ function AFDDirectorHUD.draw()
     local lastAction = AFDAIDispatcher and AFDAIDispatcher.lastActionText or "Waiting"
 
     local x = 0.015
-    local y = 0.67
+    local y = 0.435
     local lineH = 0.0185
     local textSize = 0.012
     local boxW = 0.275

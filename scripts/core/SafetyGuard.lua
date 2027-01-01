@@ -355,11 +355,24 @@ function AFDSafetyGuard.tick(dt)
                 AFDSafetyGuard.vehicleStates[v.id] = st
             end
 
-            -- Stop immediately if vehicle is flipped/tipped over
+            -- Stop immediately if vehicle is flipped/tipped over (stops BOTH WaypointDriver & native AI!)
             if isVehicleFlipped(v) then
                 if AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id) then
                     AFDWaypointDriver.stopCourse(v.id, "vehicle tipped/flipped")
                 end
+                pcall(function()
+                    if v.stopCurrentAIJob ~= nil then
+                        v:stopCurrentAIJob(AIMessageErrorBlockedByObject and AIMessageErrorBlockedByObject.new() or nil)
+                    end
+                end)
+                if AFDTaskQueue ~= nil and AFDTaskQueue.locks ~= nil then
+                    for fieldId, lock in pairs(AFDTaskQueue.locks) do
+                        if lock.vehicleId == v.id then
+                            AFDTaskQueue.unlockField(fieldId)
+                        end
+                    end
+                end
+                st.cooldownUntil = (g_time or 0) + AFDSafetyGuard.RETRY_COOLDOWN_MS
                 stuckCount = stuckCount + 1
             elseif (st.recoveryMs or 0) > 0 then
                 st.recoveryMs = st.recoveryMs - (dt or 0)
@@ -434,10 +447,15 @@ function AFDSafetyGuard.tick(dt)
                                     3000
                                 )
                             end
-                            -- Release any field lock AND stop WaypointDriver so it doesn't stay stuck/re-locked
+                            -- Release any field lock AND stop both WaypointDriver & native AI job cleanly
                             if AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id) then
                                 AFDWaypointDriver.stopCourse(v.id, "stuck max retries")
                             end
+                            pcall(function()
+                                if v.stopCurrentAIJob ~= nil then
+                                    v:stopCurrentAIJob(AIMessageErrorBlockedByObject and AIMessageErrorBlockedByObject.new() or nil)
+                                end
+                            end)
                             if AFDTaskQueue ~= nil and AFDTaskQueue.locks ~= nil then
                                 for fieldId, lock in pairs(AFDTaskQueue.locks) do
                                     if lock.vehicleId == v.id then

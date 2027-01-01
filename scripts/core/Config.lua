@@ -13,6 +13,7 @@ AFDConfig.DEFAULT_SETTINGS = {
     autoSeed         = true,
     autoFertilize    = true,
     autoWeed         = true,
+    autoBale         = false,   -- OFF by default until player wants automatic baling
     seasonalPlanting = true,
 
     -- Logistics & economy modules (opt-in)

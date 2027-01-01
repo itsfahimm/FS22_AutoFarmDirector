@@ -138,6 +138,12 @@ function AutoFarmDirector:keyEvent(unicode, sym, modifier, isDown)
     end
 end
 
+function AutoFarmDirector:mouseEvent(posX, posY, isDown, isUp, button)
+    if AFDSettingsPanel ~= nil then
+        AFDSettingsPanel.mouseEvent(posX, posY, isDown, isUp, button)
+    end
+end
+
 function AutoFarmDirector:onToggleEnabled()
     local newState = AFDConfig.toggle("enabled")
     local label = newState and "ON" or "OFF"
@@ -191,6 +197,9 @@ function AutoFarmDirector.runScan(reason)
     end
     if AFDUnloadDispatcher ~= nil then
         AFDUnloadDispatcher.tick()
+    end
+    if AFDBaleManager ~= nil then
+        AFDBaleManager.tick()
     end
 
     if AFDConfig.get("debugLogging") then

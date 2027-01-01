@@ -13,6 +13,7 @@ AFDSettingsPanel.ITEMS = {
     { key = "autoSeed",         label = "Auto Seed / Plant" },
     { key = "autoFertilize",    label = "Auto Fertilize" },
     { key = "autoWeed",         label = "Auto Weeding" },
+    { key = "autoBale",         label = "Auto Baling (R/S Match)" },
     { key = "seasonalPlanting", label = "Seasonal Crop Selection" },
     { key = "autoRefill",       label = "Auto Supply Refill" },
     { key = "autoSell",         label = "Auto Sell Crops" },
@@ -53,6 +54,31 @@ function AFDSettingsPanel.toggleSelected()
     if item.key == "enabled" and newVal == true then
         AutoFarmDirector.runScan("enabled from settings")
         AFDAIDispatcher.tick(AFDFieldScanner.lastScan)
+    end
+end
+
+function AFDSettingsPanel.mouseEvent(posX, posY, isDown, isUp, button)
+    if not AFDSettingsPanel.isOpen or not isDown or button ~= Input.MOUSE_BUTTON_LEFT then
+        return
+    end
+    if g_gui ~= nil and g_gui:getIsGuiVisible() then
+        return
+    end
+
+    local x = 0.015
+    local yTop = 0.44
+    local lineH = 0.021
+    local panelW = 0.255
+
+    if posX >= (x - 0.008) and posX <= (x + panelW) then
+        for i = 1, #AFDSettingsPanel.ITEMS do
+            local rowY = yTop - (i * lineH)
+            if posY >= (rowY - lineH * 0.35) and posY <= (rowY + lineH * 0.85) then
+                AFDSettingsPanel.selectedIndex = i
+                AFDSettingsPanel.toggleSelected()
+                return
+            end
+        end
     end
 end
 

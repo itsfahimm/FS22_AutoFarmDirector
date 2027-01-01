@@ -124,3 +124,41 @@ function AFDSupplyManager.getStatusSummary()
     local refillTxt = s.refillActive and "ON" or "OFF"
     return string.format("Refill: %s | Full Harv: %d | Low Fuel: %d", refillTxt, #s.fullHarvesters, s.lowFuelVehicles)
 end
+
+-- Locate nearest buying/refueling station and route a low-fuel vehicle there via RoadNavigator
+function AFDSupplyManager.dispatchRefillTrip(vehicle)
+    if vehicle == nil or vehicle.rootNode == nil or AFDRoadNavigator == nil then
+        return false
+    end
+    if g_currentMission == nil or g_currentMission.storageSystem == nil then
+        return false
+    end
+
+    local vx, _, vz = 0, 0, 0
+    local bestX, bestZ, bestDist = nil, nil, math.huge
+
+    local ok = pcall(function()
+        vx, _, vz = getWorldTranslation(vehicle.rootNode)
+        local stations = g_currentMission.storageSystem:getLoadingStations() or {}
+        for _, st in pairs(stations) do
+            if st.rootNode ~= nil then
+                local sx, _, sz = getWorldTranslation(st.rootNode)
+                local d = math.sqrt((sx - vx) ^ 2 + (sz - vz) ^ 2)
+                if d < bestDist then
+                    bestDist = d
+                    bestX, bestZ = sx, sz
+                end
+            end
+        end
+    end)
+
+    if ok and bestX ~= nil and bestZ ~= nil then
+        local started = AFDRoadNavigator.driveAlongRoadPath(vehicle, bestX, bestZ, { fieldId = nil, taskType = "REFILL" })
+        if started then
+            local vName = vehicle.getName ~= nil and vehicle:getName() or "Vehicle"
+            AutoFarmDirector.log("Auto-Refill trip dispatched: " .. vName)
+            return true
+        end
+    end
+    return false
+end

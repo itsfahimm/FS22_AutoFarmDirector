@@ -36,6 +36,7 @@ Default Shortcuts:
         <sourceFile filename="scripts/navigation/RoadNavigator.lua"/>
         <sourceFile filename="scripts/managers/SeasonManager.lua"/>
         <sourceFile filename="scripts/managers/SupplyManager.lua"/>
+        <sourceFile filename="scripts/managers/BaleManager.lua"/>
         <sourceFile filename="scripts/managers/EconomyManager.lua"/>
         <sourceFile filename="scripts/dispatchers/AIDispatcher.lua"/>
         <sourceFile filename="scripts/dispatchers/UnloadDispatcher.lua"/>

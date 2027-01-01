@@ -273,3 +273,46 @@ function AFDRoadNavigator.getBestRoadSellPoint(fillTypeIndex)
 
     return bestStation, bestPrice
 end
+
+-- Build a WaypointDriver course along the recorded A* road graph from vehicle to (targetX, targetZ).
+-- Falls back to a direct straight-line waypoint if no road graph is recorded yet.
+function AFDRoadNavigator.driveAlongRoadPath(vehicle, targetX, targetZ, task)
+    if vehicle == nil or vehicle.rootNode == nil or AFDWaypointDriver == nil then
+        return false, "navigator or vehicle unavailable"
+    end
+
+    local vx, vz = 0, 0
+    local ok = pcall(function()
+        vx, _, vz = getWorldTranslation(vehicle.rootNode)
+    end)
+    if not ok then
+        return false, "failed to read vehicle position"
+    end
+
+    local waypoints = {}
+    local startId, startDist = AFDRoadNavigator.findNearestNode(vx, vz)
+    local goalId, goalDist = AFDRoadNavigator.findNearestNode(targetX, targetZ)
+
+    if startId ~= nil and goalId ~= nil and startDist <= 120 and goalDist <= 120 then
+        local path = AFDRoadNavigator.findPath(startId, goalId)
+        if path ~= nil and #path > 0 then
+            for i, node in ipairs(path) do
+                table.insert(waypoints, { x = node.x, z = node.z, isHeadland = false, laneIndex = i })
+            end
+        end
+    end
+
+    -- Always append final destination point
+    table.insert(waypoints, { x = targetX, z = targetZ, isHeadland = false, laneIndex = #waypoints + 1 })
+
+    local course = {
+        fieldId = (task and task.fieldId) or 0,
+        workWidth = 3.0,
+        headlands = 0,
+        lanes = #waypoints,
+        waypoints = waypoints,
+    }
+
+    return AFDWaypointDriver.startCourse(vehicle, course, task)
+end
+

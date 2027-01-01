@@ -151,11 +151,13 @@ function AFDUnloadDispatcher.tick()
         end
     end
 
-    -- Optional auto-sell lookup when enabled (selects highest road-accessible sell point)
+    -- Auto-Sell trip: route full trailers (>=90%) to highest-paying road sell point & trigger discharge
     if AFDConfig.get("autoSell") and AFDRoadNavigator ~= nil then
         for _, v in ipairs(g_currentMission.vehicles or {}) do
             local owner = v.getOwnerFarmId ~= nil and v:getOwnerFarmId() or 0
-            if owner == farmId and not v.isDeleted then
+            local busy = (v.getIsEntered ~= nil and v:getIsEntered())
+                or (AFDWaypointDriver ~= nil and AFDWaypointDriver.isDriving(v.id))
+            if owner == farmId and not v.isDeleted and not busy then
                 local trailer = findAttachedTrailer(v)
                 if trailer ~= nil and trailer.getFillUnits ~= nil then
                     pcall(function()
@@ -164,9 +166,18 @@ function AFDUnloadDispatcher.tick()
                             if pct >= 0.90 then
                                 local ft = trailer:getFillUnitFillType(idx)
                                 local station, price = AFDRoadNavigator.getBestRoadSellPoint(ft)
-                                if station ~= nil then
+                                if station ~= nil and station.rootNode ~= nil then
+                                    local sx, _, sz = getWorldTranslation(station.rootNode)
                                     local sName = tostring(station.stationName or station.name or "SellPoint")
-                                    AFDUnloadDispatcher.lastNote = string.format("Ready to sell at %s (€%.0f)", sName, price * 1000)
+                                    AFDUnloadDispatcher.lastNote = string.format("Selling at %s (€%.0f)", sName, price * 1000)
+                                    AFDRoadNavigator.driveAlongRoadPath(v, sx, sz, { fieldId = nil, taskType = "SELL" })
+                                    AutoFarmDirector.log("Auto-Sell routed: " .. AFDUnloadDispatcher.lastNote)
+                                    break
+                                end
+                            elseif pct > 0.01 and trailer.spec_dischargeable ~= nil and trailer.setDischargeState ~= nil then
+                                -- Trigger discharge if trailer is parked inside an unloading station trigger
+                                if trailer.getCanDischargeToObject ~= nil and trailer:getCanDischargeToObject(trailer:getCurrentDischargeNode()) then
+                                    trailer:setDischargeState(Dischargeable.DISCHARGE_STATE_OBJECT)
                                 end
                             end
                         end

@@ -185,13 +185,9 @@ function AFDAIDispatcher.tick(fieldScanResult, skipRebuild)
                             courseSummary = " | " .. AFDCourseGen.getCourseSummary(course)
                         end
 
-                        local ok, err = false, nil
-                        if AFDWaypointDriver ~= nil and course ~= nil and #(course.waypoints or {}) >= 2 then
-                            ok, err = AFDWaypointDriver.startCourse(vehicle, course, task)
-                        end
-                        if not ok then
-                            ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
-                        end
+                        -- Use FS22's native AIJobFieldWork as primary executor so the engine physically drives,
+                        -- navigates from yard to field, unfolds/lowers implements, and marks AI active properly.
+                        local ok, err = AFDAIDispatcher.startFieldworkJob(vehicle, task)
 
                         if ok then
                             AFDTaskQueue.lockField(task.fieldId, vehicle.id, task.taskType)

@@ -11,8 +11,9 @@ AFDSafetyGuard.STUCK_TIME_MS     = 20000  -- 20s without movement triggers stuck
 AFDSafetyGuard.STUCK_MIN_MOVE_M  = 0.5    -- Minimum displacement to count as moving
 AFDSafetyGuard.MAX_STUCK_RETRIES = 2
 
-AFDSafetyGuard.vehicleStates = {} -- [vehicleId] = { x, z, idleMs, retries, yielding, stuck, recoveryMs, recoveryDir }
+AFDSafetyGuard.vehicleStates = {} -- [vehicleId] = { x, z, idleMs, retries, yielding, stuck, recoveryMs, recoveryDir, cooldownUntil }
 AFDSafetyGuard.stepAsideJobs = {} -- [vehicleId] = { vehicle, tx, tz, elapsedMs }
+AFDSafetyGuard.RETRY_COOLDOWN_MS = 60000 -- wait 60s before re-dispatching a repeatedly stuck vehicle
 AFDSafetyGuard.RECOVERY_DURATION_MS = 3500
 AFDSafetyGuard.STEP_ASIDE_DIST_M = 9.0
 AFDSafetyGuard.STEP_ASIDE_MAX_MS = 8000
@@ -115,6 +116,10 @@ function AFDSafetyGuard.validateVehicleForTask(vehicle, task)
     end
     if AFDSafetyGuard.isVehicleLockedAnywhere(vehicle.id) then
         return false, "vehicle already assigned to another field"
+    end
+    local st = AFDSafetyGuard.vehicleStates[vehicle.id]
+    if st ~= nil and st.cooldownUntil ~= nil and (g_time or 0) < st.cooldownUntil then
+        return false, "vehicle cooling down after stuck"
     end
 
     if task.taskType == "HARVEST" then
@@ -442,6 +447,7 @@ function AFDSafetyGuard.tick(dt)
                             end
                             st.retries = 0
                             st.stuck = false
+                            st.cooldownUntil = (g_time or 0) + AFDSafetyGuard.RETRY_COOLDOWN_MS
                         end
                     end
                 end
